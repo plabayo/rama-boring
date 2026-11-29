@@ -1109,6 +1109,80 @@ fn groups_and_curve(client: Ssl, server: Ssl) -> (Vec<u16>, Option<SslCurve>) {
 }
 
 #[test]
+fn default_client_group_and_key_share_order() {
+    let (hellos, client) = hellos_of(client(|_| {}), Ssl::new(&server()).unwrap());
+    assert_eq!(client.done().ssl().curve(), Some(SslCurve::X25519_MLKEM768));
+    assert_eq!(hellos.len(), 1);
+    assert_eq!(
+        hellos[0].body(SUPPORTED_GROUPS).unwrap(),
+        [0, 16, 0x11, 0xec, 0, 0x1d, 2, 2, 0, 0x17, 0, 0x18, 0, 0x19, 0x63, 0x99, 0xfe, 0x30]
+    );
+    assert_eq!(hellos[0].key_shares(), [MLKEM, X25519]);
+}
+
+#[test]
+fn default_server_prefers_its_supported_hybrids() {
+    let standard = SslCurve::X25519_MLKEM768;
+    let draft768 = SslCurve::X25519_KYBER768_DRAFT00;
+    let draft512 = SslCurve::X25519_KYBER512_DRAFT00;
+    let standalone = SslCurve::MLKEM1024;
+    let x = SslCurve::X25519;
+    let p = SslCurve::SECP256R1;
+    for (offered, shares, expected, retry) in [
+        (&[draft768, x][..], &[draft768, x][..], draft768, false),
+        (&[draft768, p], &[draft768, p], draft768, false),
+        (&[draft512, x], &[draft512, x], draft512, false),
+        (&[draft512, p], &[draft512, p], draft512, false),
+        (&[draft512, draft768, x], &[draft768], draft768, false),
+        (&[draft768, standard, x], &[draft768], standard, true),
+        (&[x, draft768], &[x], draft768, true),
+        (&[p, x], &[x], x, false),
+        (&[standalone, x], &[x], x, false),
+        (&[p, standalone], &[standalone], standalone, false),
+        (&[SslCurve::X25519_KYBER768_DRAFT00_OLD, p], &[p], p, false),
+        (&[SslCurve::P256_KYBER768_DRAFT00, p], &[p], p, false),
+    ] {
+        let mut client = client(|ctx| ctx.set_curves(offered).unwrap());
+        client.set_client_key_shares(shares).unwrap();
+        let (hellos, client) = hellos_of(client, Ssl::new(&server()).unwrap());
+        assert_eq!(hellos.len(), 1 + usize::from(retry), "{offered:?}");
+        assert_eq!(client.done().ssl().curve(), Some(expected), "{offered:?}");
+    }
+}
+
+#[test]
+fn configured_server_group_order_and_reset() {
+    let draft = SslCurve::X25519_KYBER768_DRAFT00;
+    let x = SslCurve::X25519;
+    let client_order = [
+        SslCurve::X25519_MLKEM768,
+        x,
+        SslCurve::MLKEM1024,
+        SslCurve::SECP256R1,
+        SslCurve::SECP384R1,
+        SslCurve::SECP521R1,
+        draft,
+        SslCurve::X25519_KYBER512_DRAFT00,
+    ];
+    for reset in [false, true] {
+        let mut ctx = server_context();
+        ctx.set_curves(&client_order).unwrap();
+        let mut server = Ssl::new(&ctx.build()).unwrap();
+        if reset {
+            server.set_curve_preferences(&[]).unwrap();
+        }
+        let client = client(|ctx| ctx.set_curves(&[draft, x]).unwrap());
+        let (_, selected) = groups_and_curve(client, server);
+        assert_eq!(selected, Some(if reset { draft } else { x }));
+    }
+    let mut ctx = server_context();
+    ctx.set_curve_preferences(&[&[x, draft]]).unwrap();
+    let client = client(|ctx| ctx.set_curves(&[x, draft]).unwrap());
+    let (_, selected) = groups_and_curve(client, Ssl::new(&ctx.build()).unwrap());
+    assert_eq!(selected, Some(x));
+}
+
+#[test]
 fn server_group_preference_controls_selection_and_retry() {
     for (client_preference, per_connection, expected, count) in [
         (false, false, SslCurve::X25519, 2),

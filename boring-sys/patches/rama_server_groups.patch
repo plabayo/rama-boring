@@ -1,0 +1,367 @@
+diff --git a/ssl/extensions.cc b/ssl/extensions.cc
+index f1e39de..dc0f817 100644
+--- a/ssl/extensions.cc
++++ b/ssl/extensions.cc
+@@ -240,7 +240,7 @@ bool tls1_get_shared_group(SSL_HANDSHAKE *hs, uint16_t *out_group_id) {
+   // support our favoured group. Thus we do not special-case an empty
+   // `peer_supported_group_list`.
+ 
+-  Span<const uint16_t> groups = hs->config->supported_group_list;
++  Span<const uint16_t> groups = hs->config->ServerSupportedGroups();
+   Span<const uint32_t> groups_flags = hs->config->supported_group_list_flags;
+   Span<const uint16_t> supp = hs->peer_supported_group_list;
+ 
+diff --git a/ssl/handoff.cc b/ssl/handoff.cc
+index 1a2c1ae..c4c2348 100644
+--- a/ssl/handoff.cc
++++ b/ssl/handoff.cc
+@@ -149,7 +149,7 @@ static bool apply_remote_features(SSLImpl *ssl, CBS *in) {
+     supported_groups[idx++] = group;
+   }
+   Span<const uint16_t> configured_groups =
+-      ssl->s3->hs->config->supported_group_list;
++      ssl->s3->hs->config->ServerSupportedGroups();
+   Span<const uint32_t> configured_groups_flags =
+       ssl->s3->hs->config->supported_group_list_flags;
+   Array<uint16_t> new_configured_groups;
+@@ -166,7 +166,8 @@ static bool apply_remote_features(SSLImpl *ssl, CBS *in) {
+   // Populate temporary array containing "preference rank" of each group.
+   for (size_t i = 1; i < configured_groups.size(); ++i) {
+     new_groups_preference_ranks[i] = new_groups_preference_ranks[i - 1];
+-    if ((configured_groups_flags[i - 1] &
++    if (configured_groups_flags.empty() ||
++        (configured_groups_flags[i - 1] &
+          SSL_GROUP_FLAG_EQUAL_PREFERENCE_WITH_NEXT) == 0) {
+       ++new_groups_preference_ranks[i];
+     }
+diff --git a/ssl/internal.h b/ssl/internal.h
+index dcef3e1..6872df5 100644
+--- a/ssl/internal.h
++++ b/ssl/internal.h
+@@ -3621,9 +3621,12 @@ struct SSL_CONFIG {
+   Array<uint16_t> supported_group_list;
+ 
+   // Contains flags corresponding to `supported_group_list`, which are
+-  // SSL_GROUP_FLAG_* values ORed together.
++  // SSL_GROUP_FLAG_* values ORed together. The implicit defaults leave this
++  // array empty; an explicitly configured list has one flag per group.
+   Array<uint32_t> supported_group_list_flags;
+ 
++  Span<const uint16_t> ServerSupportedGroups() const;
++
+   // For a client, this may contain a subsequence of the group IDs in
+   // `suppported_group_list`, which gives the groups for which key shares should
+   // be sent in the client's key_share extension. This is non-nullopt iff
+diff --git a/ssl/ssl_key_share.cc b/ssl/ssl_key_share.cc
+index 7dad1ba..5f7f65e 100644
+--- a/ssl/ssl_key_share.cc
++++ b/ssl/ssl_key_share.cc
+@@ -17,6 +17,7 @@
+ #include <assert.h>
+ #include <string.h>
+ 
++#include <array>
+ #include <iterator>
+ #include <utility>
+ 
+@@ -939,20 +940,48 @@ static_assert(std::size(kNamedGroups) == kNumNamedGroups,
+ 
+ Span<const NamedGroup> NamedGroups() { return kNamedGroups; }
+ 
++static constexpr uint16_t kDefaultSupportedGroupIds[] = {
++    SSL_GROUP_X25519_MLKEM768,            // 0x11ec
++    SSL_GROUP_X25519,                     // 0x001d
++    SSL_GROUP_MLKEM1024,                  // 0x0202
++    SSL_GROUP_SECP256R1,                  // 0x0017
++    SSL_GROUP_SECP384R1,                  // 0x0018
++    SSL_GROUP_SECP521R1,                  // 0x0019
++    SSL_GROUP_X25519_KYBER768_DRAFT00,    // 0x6399
++    SSL_GROUP_X25519_KYBER512_DRAFT00,    // 0xfe30
++};
++
+ Span<const uint16_t> DefaultSupportedGroupIds() {
+-  static const uint16_t kDefaultSupportedGroupIds[] = {
+-      SSL_GROUP_X25519_MLKEM768,            // 0x11ec
+-      SSL_GROUP_X25519,                     // 0x001d
+-      SSL_GROUP_MLKEM1024,                  // 0x0202
+-      SSL_GROUP_SECP256R1,                  // 0x0017
+-      SSL_GROUP_SECP384R1,                  // 0x0018
+-      SSL_GROUP_SECP521R1,                  // 0x0019
+-      SSL_GROUP_X25519_KYBER768_DRAFT00,    // 0x6399
+-      SSL_GROUP_X25519_KYBER512_DRAFT00,    // 0xfe30
+-  };
+   return Span(kDefaultSupportedGroupIds);
+ }
+ 
++Span<const uint16_t> SSL_CONFIG::ServerSupportedGroups() const {
++  // Explicit configurations have one flag per group, even for strict order.
++  if (!supported_group_list_flags.empty() ||
++      DefaultSupportedGroupIds() != Span<const uint16_t>(supported_group_list)) {
++    return supported_group_list;
++  }
++  // Stable partition of the client wire order: promote the three default
++  // hybrids together, keeping the order of every other group (including the
++  // standalone MLKEM1024) and never adding an opt-in group.
++  static constexpr auto kServerGroups = [] {
++    std::array<uint16_t, std::size(kDefaultSupportedGroupIds)> groups{};
++    size_t n = 0;
++    for (bool hybrids : {true, false}) {
++      for (uint16_t id : kDefaultSupportedGroupIds) {
++        bool hybrid = id == SSL_GROUP_X25519_MLKEM768 ||
++                      id == SSL_GROUP_X25519_KYBER768_DRAFT00 ||
++                      id == SSL_GROUP_X25519_KYBER512_DRAFT00;
++        if (hybrid == hybrids) {
++          groups[n++] = id;
++        }
++      }
++    }
++    return groups;
++  }();
++  return kServerGroups;
++}
++
+ UniquePtr<SSLKeyShare> SSLKeyShare::Create(uint16_t group_id) {
+   switch (group_id) {
+     case SSL_GROUP_SECP256R1:
+diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
+index 0ad3893..6781051 100644
+--- a/ssl/ssl_lib.cc
++++ b/ssl/ssl_lib.cc
+@@ -433,9 +433,6 @@ SSL_CTX *SSL_CTX_new(const SSL_METHOD *method) {
+   if (!ret->supported_group_list.CopyFrom(DefaultSupportedGroupIds())) {
+     return nullptr;
+   }
+-  if (!ret->supported_group_list_flags.Init(ret->supported_group_list.size())) {
+-    return nullptr;
+-  }
+   ret->accepted_peer_cert_types.PushBack(kDefaultCertType);
+ 
+   return ret.release();
+@@ -1938,26 +1935,43 @@ static bool check_group_flags(Span<const uint32_t> flags) {
+   return (flags.back() & SSL_GROUP_FLAG_EQUAL_PREFERENCE_WITH_NEXT) == 0;
+ }
+ 
++// Commit both arrays together, including when allocating flags fails.
++static bool set_explicit_groups(Array<uint16_t> groups, const uint32_t *flags,
++                                Array<uint16_t> *groups_out,
++                                Array<uint32_t> *flags_out) {
++  assert(!groups.empty());
++  Array<uint32_t> new_flags;
++  if (flags == nullptr) {
++    if (!new_flags.Init(groups.size())) {
++      return false;
++    }
++  } else {
++    Span<const uint32_t> input_flags(flags, groups.size());
++    if (!check_group_flags(input_flags) || !new_flags.CopyFrom(input_flags)) {
++      return false;
++    }
++  }
++  *groups_out = std::move(groups);
++  *flags_out = std::move(new_flags);
++  return true;
++}
++
+ static bool set_group_ids_and_flags(const uint16_t *group_ids,
+                                     const uint32_t *flags, size_t num_group_ids,
+                                     Array<uint16_t> *groups_out,
+                                     Array<uint32_t> *flags_out) {
+-  Span<const uint16_t> groups_span = num_group_ids == 0
+-                                         ? DefaultSupportedGroupIds()
+-                                         : Span(group_ids, num_group_ids);
+-  if (!check_group_ids(groups_span)) {
+-    return false;
+-  }
+-  // If using default groups, always use default flags.
+-  if (flags == nullptr || num_group_ids == 0) {
+-    return groups_out->CopyFrom(groups_span) &&
+-           flags_out->Init(groups_span.size());
+-  }
+-  Span<const uint32_t> flags_span = Span(flags, num_group_ids);
+-  if (!check_group_flags(flags_span)) {
+-    return false;
++  Array<uint16_t> groups;
++  if (num_group_ids == 0) {
++    if (!groups.CopyFrom(DefaultSupportedGroupIds())) {
++      return false;
++    }
++    *groups_out = std::move(groups);
++    flags_out->Reset();
++    return true;
+   }
+-  return groups_out->CopyFrom(groups_span) && flags_out->CopyFrom(flags_span);
++  Span<const uint16_t> input_groups(group_ids, num_group_ids);
++  return check_group_ids(input_groups) && groups.CopyFrom(input_groups) &&
++         set_explicit_groups(std::move(groups), flags, groups_out, flags_out);
+ }
+ 
+ int SSL_CTX_set1_group_ids(SSL_CTX *ctx, const uint16_t *group_ids,
+@@ -2066,55 +2080,47 @@ int SSL_set1_tls13_ciphers(SSL *ssl, const uint16_t *cipher_ids,
+                            &ssl_impl->config->tls13_cipher_list);
+ }
+ 
+-static bool ssl_nids_to_group_ids(Array<uint16_t> *out_group_ids,
+-                                  Span<const int> nids) {
++static bool set_groups_from_nids(Array<uint16_t> *groups_out,
++                                 Array<uint32_t> *flags_out,
++                                 Span<const int> nids) {
+   if (nids.empty()) {
+-    return out_group_ids->CopyFrom(DefaultSupportedGroupIds());
++    return set_group_ids_and_flags(nullptr, nullptr, 0, groups_out, flags_out);
+   }
+   Array<uint16_t> group_ids;
+   if (!group_ids.InitForOverwrite(nids.size())) {
+     return false;
+   }
+-
+   for (size_t i = 0; i < nids.size(); i++) {
+     if (!ssl_nid_to_group_id(&group_ids[i], nids[i])) {
+       OPENSSL_PUT_ERROR(SSL, SSL_R_UNSUPPORTED_ELLIPTIC_CURVE);
+       return false;
+     }
+   }
+-  if (!check_no_duplicates(group_ids, SSL_R_DUPLICATE_GROUP)) {
+-    return false;
+-  }
+-
+-  *out_group_ids = std::move(group_ids);
+-  return true;
++  return check_no_duplicates(group_ids, SSL_R_DUPLICATE_GROUP) &&
++         set_explicit_groups(std::move(group_ids), nullptr, groups_out, flags_out);
+ }
+ 
+ int SSL_CTX_set1_groups(SSL_CTX *ctx, const int *groups, size_t num_groups) {
+   auto *ctx_impl = FromOpaque(ctx);
+-  return ssl_nids_to_group_ids(&ctx_impl->supported_group_list,
+-                               Span(groups, num_groups)) &&
+-         ctx_impl->supported_group_list_flags.Init(
+-             ctx_impl->supported_group_list.size());
++  return set_groups_from_nids(&ctx_impl->supported_group_list,
++                              &ctx_impl->supported_group_list_flags,
++                              Span(groups, num_groups));
+ }
+ 
+ int SSL_set1_groups(SSL *ssl, const int *groups, size_t num_groups) {
+   auto *ssl_impl = FromOpaque(ssl);
+-  if (!ssl_impl->config) {
++  if (!ssl_impl->config ||
++      !set_groups_from_nids(&ssl_impl->config->supported_group_list,
++                            &ssl_impl->config->supported_group_list_flags,
++                            Span(groups, num_groups))) {
+     return 0;
+   }
+-  if (ssl_nids_to_group_ids(&ssl_impl->config->supported_group_list,
+-                            Span(groups, num_groups)) &&
+-      ssl_impl->config->supported_group_list_flags.Init(
+-          ssl_impl->config->supported_group_list.size())) {
+-    rama_native_groups_set(ssl_impl->config.get());
+-    return 1;
+-  }
+-  return 0;
++  rama_native_groups_set(ssl_impl->config.get());
++  return 1;
+ }
+ 
+-static bool ssl_str_to_group_ids(Array<uint16_t> *out_group_ids,
+-                                 const char *str) {
++static bool set_groups_from_names(Array<uint16_t> *groups_out,
++                                  Array<uint32_t> *flags_out, const char *str) {
+   // Count the number of groups in the list.
+   size_t count = 0;
+   const char *ptr = str, *col;
+@@ -2146,32 +2152,26 @@ static bool ssl_str_to_group_ids(Array<uint16_t> *out_group_ids,
+   } while (col);
+ 
+   assert(i == count);
+-  if (!check_no_duplicates(group_ids, SSL_R_DUPLICATE_GROUP)) {
+-    return false;
+-  }
+-  *out_group_ids = std::move(group_ids);
+-  return true;
++  return check_no_duplicates(group_ids, SSL_R_DUPLICATE_GROUP) &&
++         set_explicit_groups(std::move(group_ids), nullptr, groups_out, flags_out);
+ }
+ 
+ int SSL_CTX_set1_groups_list(SSL_CTX *ctx, const char *groups) {
+   auto *ctx_impl = FromOpaque(ctx);
+-  return ssl_str_to_group_ids(&ctx_impl->supported_group_list, groups) &&
+-         ctx_impl->supported_group_list_flags.Init(
+-             ctx_impl->supported_group_list.size());
++  return set_groups_from_names(&ctx_impl->supported_group_list,
++                               &ctx_impl->supported_group_list_flags, groups);
+ }
+ 
+ int SSL_set1_groups_list(SSL *ssl, const char *groups) {
+   auto *ssl_impl = FromOpaque(ssl);
+-  if (!ssl_impl->config) {
++  if (!ssl_impl->config ||
++      !set_groups_from_names(&ssl_impl->config->supported_group_list,
++                             &ssl_impl->config->supported_group_list_flags,
++                             groups)) {
+     return 0;
+   }
+-  if (ssl_str_to_group_ids(&ssl_impl->config->supported_group_list, groups) &&
+-      ssl_impl->config->supported_group_list_flags.Init(
+-          ssl_impl->config->supported_group_list.size())) {
+-    rama_native_groups_set(ssl_impl->config.get());
+-    return 1;
+-  }
+-  return 0;
++  rama_native_groups_set(ssl_impl->config.get());
++  return 1;
+ }
+ 
+ uint16_t SSL_get_group_id(const SSL *ssl) {
+diff --git a/ssl/ssl_test.cc b/ssl/ssl_test.cc
+index 7caa7d4..b0ef8a6 100644
+--- a/ssl/ssl_test.cc
++++ b/ssl/ssl_test.cc
+@@ -811,6 +811,48 @@ TEST(SSLTest, DefaultCurves) {
+   }
+ }
+ 
++TEST(SSLTest, ServerDefaultGroupsAndExplicitOrders) {
++  const auto client_defaults = DefaultSupportedGroupIds();
++  const uint16_t server_defaults[] = {
++      SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519_KYBER768_DRAFT00,
++      SSL_GROUP_X25519_KYBER512_DRAFT00, SSL_GROUP_X25519, SSL_GROUP_MLKEM1024,
++      SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1, SSL_GROUP_SECP521R1};
++  const char names[] = "X25519MLKEM768:X25519:MLKEM1024:P-256:P-384:P-521:"
++                       "X25519Kyber768Draft00:X25519Kyber512Draft00";
++  std::vector<int> nids;
++  for (uint16_t id : client_defaults) {
++    nids.push_back(ssl_group_id_to_nid(id));
++  }
++  bssl::UniquePtr<SSL_CTX> ctx(SSL_CTX_new(TLS_method()));
++  ASSERT_TRUE(ctx);
++  ASSERT_TRUE(SSL_CTX_set1_groups_list(ctx.get(), names));
++  bssl::UniquePtr<SSL> ssl(SSL_new(ctx.get()));
++  ASSERT_TRUE(ssl);
++  auto *config = FromOpaque(ssl.get())->config.get();
++  EXPECT_THAT(config->ServerSupportedGroups(), ElementsAreArray(client_defaults));
++  ASSERT_TRUE(SSL_set1_groups(ssl.get(), nullptr, 0));
++  EXPECT_THAT(config->ServerSupportedGroups(), ElementsAreArray(server_defaults));
++  ASSERT_TRUE(SSL_set1_groups_list(ssl.get(), names));
++  EXPECT_THAT(config->ServerSupportedGroups(), ElementsAreArray(client_defaults));
++  ASSERT_TRUE(SSL_CTX_set1_groups(ctx.get(), nids.data(), nids.size()));
++  ssl.reset(SSL_new(ctx.get()));
++  ASSERT_TRUE(ssl);
++  config = FromOpaque(ssl.get())->config.get();
++  EXPECT_THAT(config->ServerSupportedGroups(), ElementsAreArray(client_defaults));
++
++  // A rejected replacement preserves the previous IDs and flags together.
++  const uint16_t pair[] = {SSL_GROUP_SECP256R1, SSL_GROUP_X25519};
++  const uint32_t tier[] = {SSL_GROUP_FLAG_EQUAL_PREFERENCE_WITH_NEXT, 0};
++  ASSERT_TRUE(SSL_set1_group_ids_with_flags(ssl.get(), pair, tier, 2));
++  EXPECT_FALSE(SSL_set1_group_ids_with_flags(ssl.get(), pair, tier, 1));
++  EXPECT_FALSE(SSL_set1_groups_list(ssl.get(), "X25519:missing-group"));
++  EXPECT_THAT(config->ServerSupportedGroups(), ElementsAreArray(pair));
++  EXPECT_THAT(config->supported_group_list_flags, ElementsAreArray(tier));
++  ERR_clear_error();
++  ASSERT_TRUE(SSL_set1_groups(ssl.get(), nids.data(), nids.size()));
++  EXPECT_THAT(config->ServerSupportedGroups(), ElementsAreArray(client_defaults));
++}
++
+ TEST(SSLTest, SetClientKeyShares) {
+   const struct {
+     const char *description;

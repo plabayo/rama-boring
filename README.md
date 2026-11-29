@@ -14,7 +14,15 @@ BoringSSL bindings for the Rust programming language and TLS adapters for [tokio
  - tokio TLS adapters: <https://docs.rs/rama-boring-tokio>
  - FFI bindings: <https://docs.rs/rama-boring-sys>
 
-## Migrating to BoringSSL API 45
+## Migrating to 0.9.0 and BoringSSL API 45
+
+With default groups, a TLS 1.3 server prefers X25519MLKEM768, then the
+X25519Kyber768Draft00 and X25519Kyber512Draft00 hybrids, before the
+remaining groups in their existing order (X25519, MLKEM1024, P-256, P-384,
+P-521). A client that offers a preferred hybrid without its key share may
+receive a HelloRetryRequest. The default client advertises the same group and
+key share lists as 0.8.0. Explicit server group lists and tiers use the
+configured order, even when it matches the default client list.
 
 TLS servers now prefer their own group order by default. Applications that
 previously cleared `SslOptions::CIPHER_SERVER_PREFERENCE` to honor the
