@@ -337,7 +337,7 @@ jobs:
         shell: bash
         run: |
           out=$(
-            cargo build -p rama-boring-sys --target x86_64-unknown-linux-gnu --message-format=json |
+            cargo build --release -p rama-boring-sys --target x86_64-unknown-linux-gnu --message-format=json |
               jq -ers '
                 [.[] | select(.reason == "build-script-executed")
                      | select(.package_id | contains("rama-boring-sys@")) | .out_dir]

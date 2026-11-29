@@ -1,0 +1,12 @@
+diff --git a/crypto/fipsmodule/keccak/keccak.cc.inc b/crypto/fipsmodule/keccak/keccak.cc.inc
+--- a/crypto/fipsmodule/keccak/keccak.cc.inc
++++ b/crypto/fipsmodule/keccak/keccak.cc.inc
+@@ -370,7 +370,7 @@
+ // 2.3.1.
+ static size_t left_encode(uint8_t out[sizeof(size_t) + 1], size_t value) {
+   size_t num_bytes = 1;
+-  for (size_t v = value; v > 0xff; v >>= 8) {
++  for (size_t v = value; num_bytes < sizeof(size_t) && v > 0xff; v >>= 8) {
+     num_bytes++;
+   }
+   out[0] = (uint8_t)num_bytes;

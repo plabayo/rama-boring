@@ -611,6 +611,7 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
     apply_patch(config, "rama_config_query.patch")?;
     apply_patch(config, "rama_api_compat.patch")?;
     apply_patch(config, "rama_server_groups.patch")?;
+    apply_patch(config, "rama_gcc_keccak.patch")?;
 
     Ok(())
 }
