@@ -41,7 +41,21 @@ bitflags! {
         const EXTENDED_CRL_SUPPORT = ffi::X509_V_FLAG_EXTENDED_CRL_SUPPORT as _;
         const USE_DELTAS = ffi::X509_V_FLAG_USE_DELTAS as _;
         const CHECK_SS_SIGNATURE = ffi::X509_V_FLAG_CHECK_SS_SIGNATURE as _;
+        /// Trusted-first path building is always enabled by the native verifier.
+        /// This flag is zero, so `contains(TRUSTED_FIRST)` always returns true
+        /// and clearing it has no effect.
         const TRUSTED_FIRST = ffi::X509_V_FLAG_TRUSTED_FIRST as _;
+        /// Allows SHA-1 signatures on certificates and CRLs during chain verification.
+        /// API 45 enables this by default. To reject SHA-1, clear this flag on
+        /// an initialized [`super::X509StoreContextRef`] before verifying.
+        /// Store initialization merges its flags with the native defaults,
+        /// so clearing the flag only on a store does not disable it.
+        /// For TLS peers, enable [`crate::ssl::SslVerifyMode::PEER`], install
+        /// [`crate::ssl::SslContextBuilder::set_cert_verify_callback`],
+        /// clear the flag on the supplied store context, and return the result of its
+        /// `verify_cert()`, rejecting the peer on error. TLS handshake signature
+        /// schemes are configured separately.
+        const ALLOW_SHA1 = ffi::X509_V_FLAG_ALLOW_SHA1 as _;
         const PARTIAL_CHAIN = ffi::X509_V_FLAG_PARTIAL_CHAIN as _;
         const NO_ALT_CHAINS = ffi::X509_V_FLAG_NO_ALT_CHAINS as _;
     }

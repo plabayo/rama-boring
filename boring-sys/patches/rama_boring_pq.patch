@@ -1,8 +1,8 @@
 diff --git a/build.json b/build.json
-index ae818d9ea..c42dcd95f 100644
+index e481ecdf2..aded44da8 100644
 --- a/build.json
 +++ b/build.json
-@@ -279,6 +279,8 @@
+@@ -394,6 +394,8 @@
              "crypto/fuzzer_mode.cc",
              "crypto/hpke/hpke.cc",
              "crypto/hrss/hrss.cc",
@@ -11,7 +11,7 @@ index ae818d9ea..c42dcd95f 100644
              "crypto/lhash/lhash.cc",
              "crypto/md4/md4.cc",
              "crypto/md5/md5.cc",
-@@ -453,6 +455,7 @@
+@@ -569,6 +571,7 @@
              "include/openssl/hrss.h",
              "include/openssl/is_boringssl.h",
              "include/openssl/kdf.h",
@@ -2470,19 +2470,69 @@ index 000000000..c951f8ac8
 +
 +#include "kyber.cc"
 diff --git a/crypto/obj/obj_dat.h b/crypto/obj/obj_dat.h
-index feb8f2d1e..cedd338a9 100644
+index 0e7d4c2d..cff69a88 100644
 --- a/crypto/obj/obj_dat.h
 +++ b/crypto/obj/obj_dat.h
 @@ -16,7 +16,7 @@
  
  
  BSSL_NAMESPACE_BEGIN
--#define NUM_NID 973
-+#define NUM_NID 975
+-#define NUM_NID 979
++#define NUM_NID 983
  
  static const uint8_t kObjectData[] = {
      /* NID_rsadsi */
-@@ -8800,8 +8800,13 @@ static const ASN1_OBJECT kObjects[NUM_NID] = {
+@@ -7146,6 +7146,24 @@ static const uint8_t kObjectData[] = {
+     0x04,
+     0x04,
+     0x02,
++    /* NID_rdna_trustAnchorID */
++    0x2b,
++    0x06,
++    0x01,
++    0x05,
++    0x05,
++    0x07,
++    0x19,
++    0x03,
++    /* NID_pe_mtcCertificationAuthority_SHA256 */
++    0x2b,
++    0x06,
++    0x01,
++    0x05,
++    0x05,
++    0x07,
++    0x01,
++    0x26,
+     /* NID_SLH_DSA_SHA2_128s */
+     0x60,
+     0x86,
+@@ -7185,24 +7203,6 @@ static const uint8_t kObjectData[] = {
+     0x07,
+     0x06,
+     0x43,
+-    /* NID_rdna_trustAnchorID */
+-    0x2b,
+-    0x06,
+-    0x01,
+-    0x05,
+-    0x05,
+-    0x07,
+-    0x19,
+-    0x03,
+-    /* NID_pe_mtcCertificationAuthority_SHA256 */
+-    0x2b,
+-    0x06,
+-    0x01,
+-    0x05,
+-    0x05,
+-    0x07,
+-    0x01,
+-    0x26,
+ };
+ 
+ static const ASN1_OBJECT kObjects[NUM_NID] = {
+@@ -8857,21 +8857,28 @@ static const ASN1_OBJECT kObjects[NUM_NID] = {
      {"id-ml-dsa-87", "ML-DSA-87", NID_ML_DSA_87, 9, &kObjectData[6223], 0},
      {"id-alg-ml-kem-768", "ML-KEM-768", NID_ML_KEM_768, 9, &kObjectData[6232],
       0},
@@ -2490,14 +2540,38 @@ index feb8f2d1e..cedd338a9 100644
 +    {"X25519Kyber512Draft00", "X25519Kyber512Draft00",
 +     NID_X25519Kyber512Draft00, 0, NULL, 0},
      {"X-Wing", "X-Wing", NID_X_Wing, 0, NULL, 0},
+-    {"id-slh-dsa-sha2-128s", "SLH-DSA-SHA2-128s", NID_SLH_DSA_SHA2_128s, 9,
 +    {"P256Kyber768Draft00", "P256Kyber768Draft00", NID_P256Kyber768Draft00, 0,
 +     NULL, 0},
 +    {"X25519Kyber768Draft00Old", "X25519Kyber768Draft00Old",
 +     NID_X25519Kyber768Draft00Old, 0, NULL, 0},
++    {NULL, NULL, NID_undef, 0, NULL, 0},
++    {NULL, NULL, NID_undef, 0, NULL, 0},
++    {"rdna-trustAnchorID", "rdna-trustAnchorID", NID_rdna_trustAnchorID, 8,
+      &kObjectData[6241], 0},
++    {"pe-mtcCertificationAuthority-SHA256",
++     "pe-mtcCertificationAuthority-SHA256",
++     NID_pe_mtcCertificationAuthority_SHA256, 8, &kObjectData[6249], 0},
++    {"id-slh-dsa-sha2-128s", "SLH-DSA-SHA2-128s", NID_SLH_DSA_SHA2_128s, 9,
++     &kObjectData[6257], 0},
+     {"id-slh-dsa-shake-256f", "SLH-DSA-SHAKE-256f", NID_SLH_DSA_SHAKE_256f, 9,
+-     &kObjectData[6250], 0},
++     &kObjectData[6266], 0},
+     {"id-hash-slh-dsa-sha2-128s-with-sha256", "SLH-DSA-SHA2-128s-WITH-SHA256",
+-     NID_SLH_DSA_SHA2_128s_WITH_SHA256, 9, &kObjectData[6259], 0},
+-    {"alg-mtcProof", "alg-mtcProof", NID_alg_mtcProof, 8, &kObjectData[6268],
++     NID_SLH_DSA_SHA2_128s_WITH_SHA256, 9, &kObjectData[6275], 0},
++    {"alg-mtcProof", "alg-mtcProof", NID_alg_mtcProof, 8, &kObjectData[6284],
+      0},
+-    {"rdna-trustAnchorID", "rdna-trustAnchorID", NID_rdna_trustAnchorID, 8,
+-     &kObjectData[6276], 0},
+-    {"pe-mtcCertificationAuthority-SHA256",
+-     "pe-mtcCertificationAuthority-SHA256",
+-     NID_pe_mtcCertificationAuthority_SHA256, 8, &kObjectData[6284], 0},
  };
  
  static const uint16_t kNIDsInShortNameOrder[] = {
-@@ -8934,6 +8939,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+@@ -9004,6 +9011,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
      18 /* OU */,
      749 /* Oakley-EC2N-3 */,
      750 /* Oakley-EC2N-4 */,
@@ -2505,7 +2579,7 @@ index feb8f2d1e..cedd338a9 100644
      9 /* PBE-MD2-DES */,
      168 /* PBE-MD2-RC2-64 */,
      10 /* PBE-MD5-DES */,
-@@ -9000,7 +9006,9 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+@@ -9070,7 +9078,9 @@ static const uint16_t kNIDsInShortNameOrder[] = {
      458 /* UID */,
      972 /* X-Wing */,
      948 /* X25519 */,
@@ -2515,7 +2589,36 @@ index feb8f2d1e..cedd338a9 100644
      965 /* X25519MLKEM768 */,
      961 /* X448 */,
      11 /* X500 */,
-@@ -9858,6 +9866,7 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+@@ -9087,7 +9097,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+     368 /* acceptableResponses */,
+     446 /* account */,
+     363 /* ad_timestamping */,
+-    976 /* alg-mtcProof */,
++    982 /* alg-mtcProof */,
+     376 /* algorithm */,
+     405 /* ansi-X9-62 */,
+     910 /* anyExtendedKeyUsage */,
+@@ -9346,7 +9356,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+     331 /* id-cmc-transactionId */,
+     787 /* id-ct-asciiTextWithCRLF */,
+     408 /* id-ecPublicKey */,
+-    975 /* id-hash-slh-dsa-sha2-128s-with-sha256 */,
++    981 /* id-hash-slh-dsa-sha2-128s-with-sha256 */,
+     508 /* id-hex-multipart-message */,
+     507 /* id-hex-partial-message */,
+     260 /* id-it */,
+@@ -9418,8 +9428,8 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+     322 /* id-regInfo-certReq */,
+     321 /* id-regInfo-utf8Pairs */,
+     512 /* id-set */,
+-    973 /* id-slh-dsa-sha2-128s */,
+-    974 /* id-slh-dsa-shake-256f */,
++    979 /* id-slh-dsa-sha2-128s */,
++    980 /* id-slh-dsa-shake-256f */,
+     191 /* id-smime-aa */,
+     215 /* id-smime-aa-contentHint */,
+     218 /* id-smime-aa-contentIdentifier */,
+@@ -9934,6 +9944,7 @@ static const uint16_t kNIDsInLongNameOrder[] = {
      366 /* OCSP Nonce */,
      371 /* OCSP Service Locator */,
      180 /* OCSP Signing */,
@@ -2523,7 +2626,20 @@ index feb8f2d1e..cedd338a9 100644
      161 /* PBES2 */,
      69 /* PBKDF2 */,
      162 /* PBMAC1 */,
-@@ -9883,7 +9892,9 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+@@ -9947,9 +9958,9 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+     2 /* RSA Data Security, Inc. PKCS */,
+     188 /* S/MIME */,
+     167 /* S/MIME Capabilities */,
+-    973 /* SLH-DSA-SHA2-128s */,
+-    975 /* SLH-DSA-SHA2-128s-WITH-SHA256 */,
+-    974 /* SLH-DSA-SHAKE-256f */,
++    979 /* SLH-DSA-SHA2-128s */,
++    981 /* SLH-DSA-SHA2-128s-WITH-SHA256 */,
++    980 /* SLH-DSA-SHAKE-256f */,
+     387 /* SNMPv2 */,
+     512 /* Secure Electronic Transactions */,
+     386 /* Security */,
+@@ -9962,7 +9973,9 @@ static const uint16_t kNIDsInLongNameOrder[] = {
      375 /* Trust Root */,
      972 /* X-Wing */,
      948 /* X25519 */,
@@ -2533,23 +2649,64 @@ index feb8f2d1e..cedd338a9 100644
      965 /* X25519MLKEM768 */,
      961 /* X448 */,
      12 /* X509 */,
+@@ -10033,7 +10046,7 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+     901 /* aes-256-gcm */,
+     428 /* aes-256-ofb */,
+     914 /* aes-256-xts */,
+-    976 /* alg-mtcProof */,
++    982 /* alg-mtcProof */,
+     376 /* algorithm */,
+     484 /* associatedDomain */,
+     485 /* associatedName */,
+@@ -11350,7 +11363,7 @@ static const uint16_t kNIDsInOIDOrder[] = {
+     324 /* 1.3.6.1.5.5.7.6.2 (OBJ_id_alg_noSignature) */,
+     325 /* 1.3.6.1.5.5.7.6.3 (OBJ_id_alg_dh_sig_hmac_sha1) */,
+     326 /* 1.3.6.1.5.5.7.6.4 (OBJ_id_alg_dh_pop) */,
+-    976 /* 1.3.6.1.5.5.7.6.67 (OBJ_alg_mtcProof) */,
++    982 /* 1.3.6.1.5.5.7.6.67 (OBJ_alg_mtcProof) */,
+     327 /* 1.3.6.1.5.5.7.7.1 (OBJ_id_cmc_statusInfo) */,
+     328 /* 1.3.6.1.5.5.7.7.2 (OBJ_id_cmc_identification) */,
+     329 /* 1.3.6.1.5.5.7.7.3 (OBJ_id_cmc_identityProof) */,
+@@ -11530,9 +11543,9 @@ static const uint16_t kNIDsInOIDOrder[] = {
+     967 /* 2.16.840.1.101.3.4.3.17 (OBJ_ML_DSA_44) */,
+     968 /* 2.16.840.1.101.3.4.3.18 (OBJ_ML_DSA_65) */,
+     969 /* 2.16.840.1.101.3.4.3.19 (OBJ_ML_DSA_87) */,
+-    973 /* 2.16.840.1.101.3.4.3.20 (OBJ_SLH_DSA_SHA2_128s) */,
+-    974 /* 2.16.840.1.101.3.4.3.31 (OBJ_SLH_DSA_SHAKE_256f) */,
+-    975 /* 2.16.840.1.101.3.4.3.35 (OBJ_SLH_DSA_SHA2_128s_WITH_SHA256) */,
++    979 /* 2.16.840.1.101.3.4.3.20 (OBJ_SLH_DSA_SHA2_128s) */,
++    980 /* 2.16.840.1.101.3.4.3.31 (OBJ_SLH_DSA_SHAKE_256f) */,
++    981 /* 2.16.840.1.101.3.4.3.35 (OBJ_SLH_DSA_SHA2_128s_WITH_SHA256) */,
+     970 /* 2.16.840.1.101.3.4.4.2 (OBJ_ML_KEM_768) */,
+     966 /* 2.16.840.1.101.3.4.4.3 (OBJ_ML_KEM_1024) */,
+     71 /* 2.16.840.1.113730.1.1 (OBJ_netscape_cert_type) */,
 diff --git a/crypto/obj/obj_mac.num b/crypto/obj/obj_mac.num
-index 7b8bd2ead..04960ee32 100644
+index fa39c293..1e96e959 100644
 --- a/crypto/obj/obj_mac.num
 +++ b/crypto/obj/obj_mac.num
-@@ -958,4 +958,7 @@ ML_DSA_44		967
+@@ -958,10 +958,13 @@ ML_DSA_44		967
  ML_DSA_65		968
  ML_DSA_87		969
  ML_KEM_768		970
 +X25519Kyber512Draft00		971
  X_Wing		972
+-SLH_DSA_SHA2_128s		973
+-SLH_DSA_SHAKE_256f		974
+-SLH_DSA_SHA2_128s_WITH_SHA256		975
+-alg_mtcProof		976
 +P256Kyber768Draft00		973
 +X25519Kyber768Draft00Old		974
+ rdna_trustAnchorID		977
+ pe_mtcCertificationAuthority_SHA256		978
++SLH_DSA_SHA2_128s		979
++SLH_DSA_SHAKE_256f		980
++SLH_DSA_SHA2_128s_WITH_SHA256		981
++alg_mtcProof		982
 diff --git a/crypto/obj/objects.txt b/crypto/obj/objects.txt
-index 67b9ade43..bd3f0a5aa 100644
+index 3fdc316e4..030ac942d 100644
 --- a/crypto/obj/objects.txt
 +++ b/crypto/obj/objects.txt
-@@ -1338,8 +1338,11 @@ secg-scheme 14 3 : dhSinglePass-cofactorDH-sha512kdf-scheme
+@@ -1341,8 +1341,11 @@ secg-scheme 14 3 : dhSinglePass-cofactorDH-sha512kdf-scheme
                   : dh-std-kdf
                   : dh-cofactor-kdf
  
@@ -2563,10 +2720,10 @@ index 67b9ade43..bd3f0a5aa 100644
  
  # NIDs for PQ/T hybrid KEMs (no corresponding OIDs).
 diff --git a/gen/sources.bzl b/gen/sources.bzl
-index ad2014b59..44e3324e7 100644
+index a1f3daee8..f99f107be 100644
 --- a/gen/sources.bzl
 +++ b/gen/sources.bzl
-@@ -406,6 +406,8 @@ crypto_sources = [
+@@ -409,6 +409,8 @@ crypto_sources = [
      "crypto/fuzzer_mode.cc",
      "crypto/hpke/hpke.cc",
      "crypto/hrss/hrss.cc",
@@ -2575,7 +2732,7 @@ index ad2014b59..44e3324e7 100644
      "crypto/lhash/lhash.cc",
      "crypto/md4/md4.cc",
      "crypto/md5/md5.cc",
-@@ -581,6 +583,7 @@ crypto_headers = [
+@@ -585,6 +587,7 @@ crypto_headers = [
      "include/openssl/hrss.h",
      "include/openssl/is_boringssl.h",
      "include/openssl/kdf.h",
@@ -2584,10 +2741,10 @@ index ad2014b59..44e3324e7 100644
      "include/openssl/md4.h",
      "include/openssl/md5.h",
 diff --git a/gen/sources.cmake b/gen/sources.cmake
-index 7b0eb9180..b6ec75b0b 100644
+index 0fb495144..2332fab49 100644
 --- a/gen/sources.cmake
 +++ b/gen/sources.cmake
-@@ -424,6 +424,8 @@ set(
+@@ -427,6 +427,8 @@ set(
    crypto/fuzzer_mode.cc
    crypto/hpke/hpke.cc
    crypto/hrss/hrss.cc
@@ -2596,7 +2753,7 @@ index 7b0eb9180..b6ec75b0b 100644
    crypto/lhash/lhash.cc
    crypto/md4/md4.cc
    crypto/md5/md5.cc
-@@ -601,6 +603,7 @@ set(
+@@ -605,6 +607,7 @@ set(
    include/openssl/hrss.h
    include/openssl/is_boringssl.h
    include/openssl/kdf.h
@@ -2605,10 +2762,10 @@ index 7b0eb9180..b6ec75b0b 100644
    include/openssl/md4.h
    include/openssl/md5.h
 diff --git a/gen/sources.gni b/gen/sources.gni
-index a8cffb439..72da1ef70 100644
+index 77d4a6d88..934acfbbb 100644
 --- a/gen/sources.gni
 +++ b/gen/sources.gni
-@@ -406,6 +406,8 @@ crypto_sources = [
+@@ -409,6 +409,8 @@ crypto_sources = [
    "crypto/fuzzer_mode.cc",
    "crypto/hpke/hpke.cc",
    "crypto/hrss/hrss.cc",
@@ -2617,7 +2774,7 @@ index a8cffb439..72da1ef70 100644
    "crypto/lhash/lhash.cc",
    "crypto/md4/md4.cc",
    "crypto/md5/md5.cc",
-@@ -581,6 +583,7 @@ crypto_headers = [
+@@ -585,6 +587,7 @@ crypto_headers = [
    "include/openssl/hrss.h",
    "include/openssl/is_boringssl.h",
    "include/openssl/kdf.h",
@@ -2626,10 +2783,10 @@ index a8cffb439..72da1ef70 100644
    "include/openssl/md4.h",
    "include/openssl/md5.h",
 diff --git a/gen/sources.json b/gen/sources.json
-index 23254ea93..4cbf1b579 100644
+index f4e621609..96ee55fec 100644
 --- a/gen/sources.json
 +++ b/gen/sources.json
-@@ -390,6 +390,8 @@
+@@ -393,6 +393,8 @@
        "crypto/fuzzer_mode.cc",
        "crypto/hpke/hpke.cc",
        "crypto/hrss/hrss.cc",
@@ -2638,7 +2795,7 @@ index 23254ea93..4cbf1b579 100644
        "crypto/lhash/lhash.cc",
        "crypto/md4/md4.cc",
        "crypto/md5/md5.cc",
-@@ -564,6 +566,7 @@
+@@ -568,6 +570,7 @@
        "include/openssl/hrss.h",
        "include/openssl/is_boringssl.h",
        "include/openssl/kdf.h",
@@ -2647,10 +2804,10 @@ index 23254ea93..4cbf1b579 100644
        "include/openssl/md4.h",
        "include/openssl/md5.h",
 diff --git a/gen/sources.mk b/gen/sources.mk
-index 5dc786a92..cff027bfa 100644
+index 5a0df5390..db64808b3 100644
 --- a/gen/sources.mk
 +++ b/gen/sources.mk
-@@ -398,6 +398,8 @@ boringssl_crypto_sources := \
+@@ -401,6 +401,8 @@ boringssl_crypto_sources := \
    crypto/fuzzer_mode.cc \
    crypto/hpke/hpke.cc \
    crypto/hrss/hrss.cc \
@@ -2659,7 +2816,7 @@ index 5dc786a92..cff027bfa 100644
    crypto/lhash/lhash.cc \
    crypto/md4/md4.cc \
    crypto/md5/md5.cc \
-@@ -572,6 +574,7 @@ boringssl_crypto_headers := \
+@@ -576,6 +578,7 @@ boringssl_crypto_headers := \
    include/openssl/hrss.h \
    include/openssl/is_boringssl.h \
    include/openssl/kdf.h \
@@ -2789,10 +2946,10 @@ index 000000000..745defefd
 +
 +#endif  // OPENSSL_HEADER_CRYPTO_KYBER_INTERNAL_H
 diff --git a/include/openssl/nid.h b/include/openssl/nid.h
-index 6b3bb4506..e7672d15e 100644
+index 38e5dc86..9575b178 100644
 --- a/include/openssl/nid.h
 +++ b/include/openssl/nid.h
-@@ -5508,9 +5508,18 @@ extern "C" {
+@@ -5508,50 +5508,59 @@ extern "C" {
  #define OBJ_ML_KEM_768 2L, 16L, 840L, 1L, 101L, 3L, 4L, 4L, 2L
  #define OBJ_ENC_ML_KEM_768 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x02
  
@@ -2808,14 +2965,73 @@ index 6b3bb4506..e7672d15e 100644
 +#define SN_X25519Kyber768Draft00Old "X25519Kyber768Draft00Old"
 +#define NID_X25519Kyber768Draft00Old 974
 +
++#define SN_rdna_trustAnchorID "rdna-trustAnchorID"
++#define NID_rdna_trustAnchorID 977
++#define OBJ_rdna_trustAnchorID 1L, 3L, 6L, 1L, 5L, 5L, 7L, 25L, 3L
++#define OBJ_ENC_rdna_trustAnchorID \
++  0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x19, 0x03
++
++#define SN_pe_mtcCertificationAuthority_SHA256 \
++  "pe-mtcCertificationAuthority-SHA256"
++#define NID_pe_mtcCertificationAuthority_SHA256 978
++#define OBJ_pe_mtcCertificationAuthority_SHA256 \
++  1L, 3L, 6L, 1L, 5L, 5L, 7L, 1L, 38L
++#define OBJ_ENC_pe_mtcCertificationAuthority_SHA256 \
++  0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x26
++
+ #define SN_SLH_DSA_SHA2_128s "id-slh-dsa-sha2-128s"
+ #define LN_SLH_DSA_SHA2_128s "SLH-DSA-SHA2-128s"
+-#define NID_SLH_DSA_SHA2_128s 973
++#define NID_SLH_DSA_SHA2_128s 979
+ #define OBJ_SLH_DSA_SHA2_128s 2L, 16L, 840L, 1L, 101L, 3L, 4L, 3L, 20L
+ #define OBJ_ENC_SLH_DSA_SHA2_128s \
+   0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x14
+ 
+ #define SN_SLH_DSA_SHAKE_256f "id-slh-dsa-shake-256f"
+ #define LN_SLH_DSA_SHAKE_256f "SLH-DSA-SHAKE-256f"
+-#define NID_SLH_DSA_SHAKE_256f 974
++#define NID_SLH_DSA_SHAKE_256f 980
+ #define OBJ_SLH_DSA_SHAKE_256f 2L, 16L, 840L, 1L, 101L, 3L, 4L, 3L, 31L
+ #define OBJ_ENC_SLH_DSA_SHAKE_256f \
+   0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x1f
+ 
+ #define SN_SLH_DSA_SHA2_128s_WITH_SHA256 "id-hash-slh-dsa-sha2-128s-with-sha256"
+ #define LN_SLH_DSA_SHA2_128s_WITH_SHA256 "SLH-DSA-SHA2-128s-WITH-SHA256"
+-#define NID_SLH_DSA_SHA2_128s_WITH_SHA256 975
++#define NID_SLH_DSA_SHA2_128s_WITH_SHA256 981
+ #define OBJ_SLH_DSA_SHA2_128s_WITH_SHA256 \
+   2L, 16L, 840L, 1L, 101L, 3L, 4L, 3L, 35L
+ #define OBJ_ENC_SLH_DSA_SHA2_128s_WITH_SHA256 \
+   0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x23
+ 
+ #define SN_alg_mtcProof "alg-mtcProof"
+-#define NID_alg_mtcProof 976
++#define NID_alg_mtcProof 982
+ #define OBJ_alg_mtcProof 1L, 3L, 6L, 1L, 5L, 5L, 7L, 6L, 67L
+ #define OBJ_ENC_alg_mtcProof 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x06, 0x43
+ 
+-#define SN_rdna_trustAnchorID "rdna-trustAnchorID"
+-#define NID_rdna_trustAnchorID 977
+-#define OBJ_rdna_trustAnchorID 1L, 3L, 6L, 1L, 5L, 5L, 7L, 25L, 3L
+-#define OBJ_ENC_rdna_trustAnchorID \
+-  0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x19, 0x03
+-
+-#define SN_pe_mtcCertificationAuthority_SHA256 \
+-  "pe-mtcCertificationAuthority-SHA256"
+-#define NID_pe_mtcCertificationAuthority_SHA256 978
+-#define OBJ_pe_mtcCertificationAuthority_SHA256 \
+-  1L, 3L, 6L, 1L, 5L, 5L, 7L, 1L, 38L
+-#define OBJ_ENC_pe_mtcCertificationAuthority_SHA256 \
+-  0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x26
+-
  
  #if defined(__cplusplus)
  } /* extern C */
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 46a6094c6..1d834ebd8 100644
+index 02a22c607..899aaa919 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -2627,6 +2627,10 @@ OPENSSL_EXPORT size_t SSL_CTX_get_num_tickets(const SSL_CTX *ctx);
+@@ -2741,6 +2741,10 @@ OPENSSL_EXPORT size_t SSL_CTX_get_num_tickets(const SSL_CTX *ctx);
  #define SSL_GROUP_SECP521R1 25
  #define SSL_GROUP_X25519 29
  #define SSL_GROUP_X25519_MLKEM768 0x11ec
@@ -2827,10 +3043,10 @@ index 46a6094c6..1d834ebd8 100644
  
  // SSL_CTX_set1_group_ids sets the preferred groups for `ctx` to `group_ids`.
 diff --git a/ssl/extensions.cc b/ssl/extensions.cc
-index 2c3f3ad34..746358096 100644
+index d1473b7bb..53fdf8135 100644
 --- a/ssl/extensions.cc
 +++ b/ssl/extensions.cc
-@@ -107,7 +107,17 @@ static bool tls1_check_duplicate_extensions(const CBS *cbs) {
+@@ -108,7 +108,17 @@ static bool tls1_check_duplicate_extensions(const CBS *cbs) {
  }
  
  static bool is_post_quantum_group(uint16_t id) {
@@ -2848,12 +3064,12 @@ index 2c3f3ad34..746358096 100644
 +  }
  }
  
- bool ssl_parse_client_hello_with_trailing_data(const SSLImpl *ssl, CBS *cbs,
+ static bool is_post_quantum_sigalg(uint16_t sigalg) {
 diff --git a/ssl/internal.h b/ssl/internal.h
-index 6b313687f..2619b83ee 100644
+index 7ae186b7a..c5b656d57 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
-@@ -930,7 +930,7 @@ struct NamedGroup {
+@@ -964,7 +964,7 @@ struct NamedGroup {
  Span<const NamedGroup> NamedGroups();
  
  // kNumNamedGroups is the number of supported groups.
@@ -3505,10 +3721,10 @@ index 84394b247..e406192e8 100644
        return MakeUnique<MLKEM1024KeyShare>();
      default:
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index 1113f1a91..351a87806 100644
+index 37229d0d6..76c66b2c4 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
-@@ -3594,7 +3594,7 @@ namespace fips202205 {
+@@ -3995,7 +3995,7 @@ namespace fips202205 {
  // Section 3.3.1
  // "The server shall be configured to only use cipher suites that are
  // composed entirely of NIST approved algorithms"
@@ -3518,10 +3734,10 @@ index 1113f1a91..351a87806 100644
  static const uint16_t kSigAlgs[] = {
      SSL_SIGN_RSA_PKCS1_SHA256,
 diff --git a/ssl/ssl_test.cc b/ssl/ssl_test.cc
-index fc185ec33..33e7f002e 100644
+index d3530fbcf..c9e778d5f 100644
 --- a/ssl/ssl_test.cc
 +++ b/ssl/ssl_test.cc
-@@ -495,6 +495,38 @@ static const CurveTest kCurveTests[] = {
+@@ -520,6 +520,38 @@ static const CurveTest kCurveTests[] = {
          "P-256",
          {SSL_GROUP_SECP256R1},
      },
@@ -3560,3 +3776,93 @@ index fc185ec33..33e7f002e 100644
      {
          "P-256:X25519MLKEM768",
          {SSL_GROUP_SECP256R1, SSL_GROUP_X25519_MLKEM768},
+@@ -711,8 +743,11 @@ TEST(SSLTest, CurveRules) {
+ }
+ 
+ TEST(SSLTest, DefaultCurves) {
+-  const uint16_t kDefaults[] = {SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519,
+-                                SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
++  const uint16_t kDefaults[] = {
++      SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519, SSL_GROUP_MLKEM1024,
++      SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1, SSL_GROUP_SECP521R1,
++      SSL_GROUP_X25519_KYBER768_DRAFT00, SSL_GROUP_X25519_KYBER512_DRAFT00,
++  };
+ 
+   // Test the group ID APIs.
+   {
+@@ -807,7 +842,7 @@ TEST(SSLTest, SetClientKeyShares) {
+       {
+           "Key share not in supported default groups",
+           {},
+-          {SSL_GROUP_MLKEM1024},
++          {SSL_GROUP_P256_KYBER768_DRAFT00},
+           false,
+       },
+       {
+@@ -2388,9 +2423,11 @@ TEST(SSLTest, SetGroupIdsWithEqualPreference) {
+ // Test that the SSL group flags are defaulted to zero when zero groups are set
+ // (i.e. using the default groups).
+ TEST(SSLTest, SetGroupIdsWithFlags_DefaultGroups) {
+-  const uint16_t kDefaultGroups[] = {SSL_GROUP_X25519_MLKEM768,
+-                                     SSL_GROUP_X25519, SSL_GROUP_SECP256R1,
+-                                     SSL_GROUP_SECP384R1};
++  const uint16_t kDefaultGroups[] = {
++      SSL_GROUP_X25519_MLKEM768, SSL_GROUP_X25519, SSL_GROUP_MLKEM1024,
++      SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1, SSL_GROUP_SECP521R1,
++      SSL_GROUP_X25519_KYBER768_DRAFT00, SSL_GROUP_X25519_KYBER512_DRAFT00,
++  };
+   const uint32_t kBogusFlags[] = {SSL_GROUP_FLAG_EQUAL_PREFERENCE_WITH_NEXT,
+                                   SSL_GROUP_FLAG_EQUAL_PREFERENCE_WITH_NEXT, 0};
+   bssl::UniquePtr<SSL_CTX> server_ctx =
+@@ -4341,36 +4378,36 @@ TEST(SSLTest, ClientHello) {
+     std::vector<uint8_t> expected;
+   } kTests[] = {
+       {TLS1_VERSION,
+-       {0x16, 0x03, 0x01, 0x00, 0x58, 0x01, 0x00, 0x00, 0x54, 0x03, 0x01, 0x00,
++       {0x16, 0x03, 0x01, 0x00, 0x5a, 0x01, 0x00, 0x00, 0x56, 0x03, 0x01, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0xc0, 0x09,
+         0xc0, 0x13, 0xc0, 0x0a, 0xc0, 0x14, 0x00, 0x2f, 0x00, 0x35, 0x01, 0x00,
+-        0x00, 0x1f, 0x00, 0x17, 0x00, 0x00, 0xff, 0x01, 0x00, 0x01, 0x00, 0x00,
+-        0x0a, 0x00, 0x08, 0x00, 0x06, 0x00, 0x1d, 0x00, 0x17, 0x00, 0x18, 0x00,
+-        0x0b, 0x00, 0x02, 0x01, 0x00, 0x00, 0x23, 0x00, 0x00}},
++        0x00, 0x21, 0x00, 0x17, 0x00, 0x00, 0xff, 0x01, 0x00, 0x01, 0x00, 0x00,
++        0x0a, 0x00, 0x0a, 0x00, 0x08, 0x00, 0x1d, 0x00, 0x17, 0x00, 0x18, 0x00,
++        0x19, 0x00, 0x0b, 0x00, 0x02, 0x01, 0x00, 0x00, 0x23, 0x00, 0x00}},
+       {TLS1_1_VERSION,
+-       {0x16, 0x03, 0x01, 0x00, 0x58, 0x01, 0x00, 0x00, 0x54, 0x03, 0x02, 0x00,
++       {0x16, 0x03, 0x01, 0x00, 0x5a, 0x01, 0x00, 0x00, 0x56, 0x03, 0x02, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0c, 0xc0, 0x09,
+         0xc0, 0x13, 0xc0, 0x0a, 0xc0, 0x14, 0x00, 0x2f, 0x00, 0x35, 0x01, 0x00,
+-        0x00, 0x1f, 0x00, 0x17, 0x00, 0x00, 0xff, 0x01, 0x00, 0x01, 0x00, 0x00,
+-        0x0a, 0x00, 0x08, 0x00, 0x06, 0x00, 0x1d, 0x00, 0x17, 0x00, 0x18, 0x00,
+-        0x0b, 0x00, 0x02, 0x01, 0x00, 0x00, 0x23, 0x00, 0x00}},
++        0x00, 0x21, 0x00, 0x17, 0x00, 0x00, 0xff, 0x01, 0x00, 0x01, 0x00, 0x00,
++        0x0a, 0x00, 0x0a, 0x00, 0x08, 0x00, 0x1d, 0x00, 0x17, 0x00, 0x18, 0x00,
++        0x19, 0x00, 0x0b, 0x00, 0x02, 0x01, 0x00, 0x00, 0x23, 0x00, 0x00}},
+       {TLS1_2_VERSION,
+-       {0x16, 0x03, 0x01, 0x00, 0x80, 0x01, 0x00, 0x00, 0x7c, 0x03, 0x03, 0x00,
++       {0x16, 0x03, 0x01, 0x00, 0x82, 0x01, 0x00, 0x00, 0x7e, 0x03, 0x03, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1c, 0xcc, 0xa9,
+         0xcc, 0xa8, 0xc0, 0x2b, 0xc0, 0x2f, 0xc0, 0x2c, 0xc0, 0x30, 0xc0, 0x09,
+         0xc0, 0x13, 0xc0, 0x0a, 0xc0, 0x14, 0x00, 0x9c, 0x00, 0x9d, 0x00, 0x2f,
+-        0x00, 0x35, 0x01, 0x00, 0x00, 0x37, 0x00, 0x17, 0x00, 0x00, 0xff, 0x01,
+-        0x00, 0x01, 0x00, 0x00, 0x0a, 0x00, 0x08, 0x00, 0x06, 0x00, 0x1d, 0x00,
+-        0x17, 0x00, 0x18, 0x00, 0x0b, 0x00, 0x02, 0x01, 0x00, 0x00, 0x23, 0x00,
+-        0x00, 0x00, 0x0d, 0x00, 0x14, 0x00, 0x12, 0x04, 0x03, 0x08, 0x04, 0x04,
+-        0x01, 0x05, 0x03, 0x08, 0x05, 0x05, 0x01, 0x08, 0x06, 0x06, 0x01, 0x02,
+-        0x01}},
++        0x00, 0x35, 0x01, 0x00, 0x00, 0x39, 0x00, 0x17, 0x00, 0x00, 0xff, 0x01,
++        0x00, 0x01, 0x00, 0x00, 0x0a, 0x00, 0x0a, 0x00, 0x08, 0x00, 0x1d, 0x00,
++        0x17, 0x00, 0x18, 0x00, 0x19, 0x00, 0x0b, 0x00, 0x02, 0x01, 0x00, 0x00,
++        0x23, 0x00, 0x00, 0x00, 0x0d, 0x00, 0x14, 0x00, 0x12, 0x04, 0x03, 0x08,
++        0x04, 0x04, 0x01, 0x05, 0x03, 0x08, 0x05, 0x05, 0x01, 0x08, 0x06, 0x06,
++        0x01, 0x02, 0x01}},
+       // TODO(davidben): Add a change detector for TLS 1.3 once the spec and our
+       // implementation has settled enough that it won't change.
+   };

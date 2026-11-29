@@ -1,0 +1,263 @@
+diff --git a/include/openssl/sha.h b/include/openssl/sha.h
+index da94386f..58d7325d 100644
+--- a/include/openssl/sha.h
++++ b/include/openssl/sha.h
+@@ -73,6 +73,10 @@ OPENSSL_EXPORT int SHA1_Update(SHA_CTX* sha, const void* data, size_t len);
+ // returns one.
+ OPENSSL_EXPORT int SHA1_Final(uint8_t out[SHA_DIGEST_LENGTH], SHA_CTX* sha);
+ 
++// RAMA_SHA1 is the addressable Rust FFI entry point for SHA1.
++OPENSSL_EXPORT uint8_t *RAMA_SHA1(const uint8_t *data, size_t len,
++                                  uint8_t out[SHA_DIGEST_LENGTH]);
++
+ // SHA1 writes the digest of `len` bytes from `data` to `out` and returns
+ // `out`. There must be at least `SHA_DIGEST_LENGTH` bytes of space in
+ // `out`.
+diff --git a/crypto/sha/sha1.cc b/crypto/sha/sha1.cc
+index 5cb31c76..6add8dbd 100644
+--- a/crypto/sha/sha1.cc
++++ b/crypto/sha/sha1.cc
+@@ -44,3 +44,8 @@ void CRYPTO_fips_186_2_prf(uint8_t *out, size_t out_len,
+                            const uint8_t xkey[SHA_DIGEST_LENGTH]) {
+   BCM_fips_186_2_prf(out, out_len, xkey);
+ }
++
++uint8_t *RAMA_SHA1(const uint8_t *data, size_t len,
++                   uint8_t out[SHA_DIGEST_LENGTH]) {
++  return SHA1(data, len, out);
++}
+diff --git a/include/openssl/sha2.h b/include/openssl/sha2.h
+index 7ae94c9b..e573a51c 100644
+--- a/include/openssl/sha2.h
++++ b/include/openssl/sha2.h
+@@ -63,6 +63,10 @@ OPENSSL_EXPORT int SHA224_Update(SHA256_CTX *sha, const void *data, size_t len);
+ OPENSSL_EXPORT int SHA224_Final(uint8_t out[SHA224_DIGEST_LENGTH],
+                                 SHA256_CTX *sha);
+ 
++// RAMA_SHA224 is the addressable Rust FFI entry point for SHA224.
++OPENSSL_EXPORT uint8_t *RAMA_SHA224(const uint8_t *data, size_t len,
++                                    uint8_t out[SHA224_DIGEST_LENGTH]);
++
+ // SHA224 writes the digest of `len` bytes from `data` to `out` and returns
+ // `out`. There must be at least `SHA224_DIGEST_LENGTH` bytes of space in
+ // `out`.
+@@ -94,6 +98,10 @@ OPENSSL_EXPORT int SHA256_Update(SHA256_CTX *sha, const void *data, size_t len);
+ OPENSSL_EXPORT int SHA256_Final(uint8_t out[SHA256_DIGEST_LENGTH],
+                                 SHA256_CTX *sha);
+ 
++// RAMA_SHA256 is the addressable Rust FFI entry point for SHA256.
++OPENSSL_EXPORT uint8_t *RAMA_SHA256(const uint8_t *data, size_t len,
++                                    uint8_t out[SHA256_DIGEST_LENGTH]);
++
+ // SHA256 writes the digest of `len` bytes from `data` to `out` and returns
+ // `out`. There must be at least `SHA256_DIGEST_LENGTH` bytes of space in
+ // `out`.
+@@ -167,6 +175,10 @@ OPENSSL_EXPORT int SHA384_Update(SHA512_CTX *sha, const void *data, size_t len);
+ OPENSSL_EXPORT int SHA384_Final(uint8_t out[SHA384_DIGEST_LENGTH],
+                                 SHA512_CTX *sha);
+ 
++// RAMA_SHA384 is the addressable Rust FFI entry point for SHA384.
++OPENSSL_EXPORT uint8_t *RAMA_SHA384(const uint8_t *data, size_t len,
++                                    uint8_t out[SHA384_DIGEST_LENGTH]);
++
+ // SHA384 writes the digest of `len` bytes from `data` to `out` and returns
+ // `out`. There must be at least `SHA384_DIGEST_LENGTH` bytes of space in
+ // `out`.
+@@ -198,6 +210,10 @@ OPENSSL_EXPORT int SHA512_Update(SHA512_CTX *sha, const void *data, size_t len);
+ OPENSSL_EXPORT int SHA512_Final(uint8_t out[SHA512_DIGEST_LENGTH],
+                                 SHA512_CTX *sha);
+ 
++// RAMA_SHA512 is the addressable Rust FFI entry point for SHA512.
++OPENSSL_EXPORT uint8_t *RAMA_SHA512(const uint8_t *data, size_t len,
++                                    uint8_t out[SHA512_DIGEST_LENGTH]);
++
+ // SHA512 writes the digest of `len` bytes from `data` to `out` and returns
+ // `out`. There must be at least `SHA512_DIGEST_LENGTH` bytes of space in
+ // `out`.
+@@ -236,6 +252,10 @@ OPENSSL_EXPORT int SHA512_256_Update(SHA512_CTX *sha, const void *data,
+ OPENSSL_EXPORT int SHA512_256_Final(uint8_t out[SHA512_256_DIGEST_LENGTH],
+                                     SHA512_CTX *sha);
+ 
++// RAMA_SHA512_256 is the addressable Rust FFI entry point for SHA512_256.
++OPENSSL_EXPORT uint8_t *RAMA_SHA512_256(const uint8_t *data, size_t len,
++                                        uint8_t out[SHA512_256_DIGEST_LENGTH]);
++
+ // SHA512_256 writes the digest of `len` bytes from `data` to `out` and returns
+ // `out`. There must be at least `SHA512_256_DIGEST_LENGTH` bytes of space in
+ // `out`.
+diff --git a/crypto/sha/sha256.cc b/crypto/sha/sha256.cc
+index 45281772..1b1ba54a 100644
+--- a/crypto/sha/sha256.cc
++++ b/crypto/sha/sha256.cc
+@@ -67,3 +67,13 @@ void SHA256_TransformBlocks(uint32_t state[8], const uint8_t *data,
+                             size_t num_blocks) {
+   BCM_sha256_transform_blocks(state, data, num_blocks);
+ }
++
++uint8_t *RAMA_SHA224(const uint8_t *data, size_t len,
++                     uint8_t out[SHA224_DIGEST_LENGTH]) {
++  return SHA224(data, len, out);
++}
++
++uint8_t *RAMA_SHA256(const uint8_t *data, size_t len,
++                     uint8_t out[SHA256_DIGEST_LENGTH]) {
++  return SHA256(data, len, out);
++}
+diff --git a/crypto/sha/sha512.cc b/crypto/sha/sha512.cc
+index 87c94a22..a30235ba 100644
+--- a/crypto/sha/sha512.cc
++++ b/crypto/sha/sha512.cc
+@@ -74,3 +74,18 @@ int SHA512_Final(uint8_t out[SHA512_DIGEST_LENGTH], SHA512_CTX *sha) {
+ void SHA512_Transform(SHA512_CTX *sha, const uint8_t block[SHA512_CBLOCK]) {
+   BCM_sha512_transform(sha, block);
+ }
++
++uint8_t *RAMA_SHA384(const uint8_t *data, size_t len,
++                     uint8_t out[SHA384_DIGEST_LENGTH]) {
++  return SHA384(data, len, out);
++}
++
++uint8_t *RAMA_SHA512(const uint8_t *data, size_t len,
++                     uint8_t out[SHA512_DIGEST_LENGTH]) {
++  return SHA512(data, len, out);
++}
++
++uint8_t *RAMA_SHA512_256(const uint8_t *data, size_t len,
++                         uint8_t out[SHA512_256_DIGEST_LENGTH]) {
++  return SHA512_256(data, len, out);
++}
+diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
+index c642a4b0..097cef50 100644
+--- a/include/openssl/ssl.h
++++ b/include/openssl/ssl.h
+@@ -3393,6 +3393,7 @@ OPENSSL_EXPORT int SSL_add_bio_cert_subjects_to_stack(STACK_OF(X509_NAME) *out,
+ //
+ // For extensibility, callers are recommended to configure this information with
+ // a CertificatePropertyList. See `SSL_CREDENTIAL_set1_certificate_properties`.
++// Passing an empty ID clears the previously configured credential ID.
+ OPENSSL_EXPORT int SSL_CREDENTIAL_set1_trust_anchor_id(SSL_CREDENTIAL *cred,
+                                                        const uint8_t *id,
+                                                        size_t id_len);
+@@ -3410,6 +3411,13 @@ OPENSSL_EXPORT int SSL_CREDENTIAL_set1_trust_anchor_id(SSL_CREDENTIAL *cred,
+ OPENSSL_EXPORT int SSL_CREDENTIAL_add1_trust_anchor_group(
+     SSL_CREDENTIAL *cred, const uint8_t *pattern, size_t pattern_len);
+ 
++// SSL_CREDENTIAL_add1_trust_anchor_group_inclusion registers an exact base ID
++// followed by one component in the inclusive range [min, max]. The credential
++// copies the pattern. Returns one on success and zero on error.
++OPENSSL_EXPORT int SSL_CREDENTIAL_add1_trust_anchor_group_inclusion(
++    SSL_CREDENTIAL *cred, const uint8_t *base, size_t base_len, uint64_t min,
++    uint64_t max);
++
+ // SSL_CTX_set1_requested_trust_anchors configures `ctx` to request a
+ // certificate issued by one of the trust anchors or trust anchor groups in
+ // `ids`. It returns one on success and zero on error. `ids` must be a list of
+diff --git a/ssl/ssl_credential.cc b/ssl/ssl_credential.cc
+index c0887086..0b513650 100644
+--- a/ssl/ssl_credential.cc
++++ b/ssl/ssl_credential.cc
+@@ -785,7 +785,7 @@ void SSL_CREDENTIAL_set_must_match_issuer(SSL_CREDENTIAL *cred, int match) {
+ 
+ int SSL_CREDENTIAL_set1_trust_anchor_id(SSL_CREDENTIAL *cred, const uint8_t *id,
+                                         size_t id_len) {
+-  if (!ssl_is_valid_trust_anchor_id(Span(id, id_len))) {
++  if (id_len != 0 && !ssl_is_valid_trust_anchor_id(Span(id, id_len))) {
+     OPENSSL_PUT_ERROR(SSL, SSL_R_INVALID_TRUST_ANCHOR_ID);
+     return 0;
+   }
+@@ -820,6 +820,36 @@ int SSL_CREDENTIAL_add1_trust_anchor_group(SSL_CREDENTIAL *cred,
+          cred_impl->trust_anchor_group_patterns.Push(std::move(copy));
+ }
+ 
++int SSL_CREDENTIAL_add1_trust_anchor_group_inclusion(
++    SSL_CREDENTIAL *cred, const uint8_t *base, size_t base_len, uint64_t min,
++    uint64_t max) {
++  ScopedCBB pattern;
++  if (!CBB_init(pattern.get(), base_len)) {
++    return 0;
++  }
++  Span<const uint8_t> remaining(base, base_len), component;
++  while (!remaining.empty()) {
++    if (!get_oid_component(&remaining, &component)) {
++      // The legacy setter accepted malformed bases. Such a base cannot match
++      // complete, valid components at the start of a well-formed ID.
++      const uint8_t never_matches[] = {0x80};
++      return SSL_CREDENTIAL_add1_trust_anchor_group(cred, never_matches, 1);
++    }
++    // The draft-06 pattern for an exact component repeats its value as both
++    // endpoints. Preserve arbitrarily large, minimally encoded base components.
++    if (!CBB_add_bytes(pattern.get(), component.data(), component.size()) ||
++        !CBB_add_bytes(pattern.get(), component.data(), component.size())) {
++      return 0;
++    }
++  }
++  if (!CBB_add_asn1_oid_component(pattern.get(), min) ||
++      !CBB_add_asn1_oid_component(pattern.get(), max)) {
++    return 0;
++  }
++  return SSL_CREDENTIAL_add1_trust_anchor_group(
++      cred, CBB_data(pattern.get()), CBB_len(pattern.get()));
++}
++
+ int SSL_CREDENTIAL_set1_certificate_properties(
+     SSL_CREDENTIAL *cred, const CRYPTO_BUFFER *cert_property_list) {
+   auto *cred_impl = FromOpaque(cred);
+@@ -854,6 +884,12 @@ int SSL_CREDENTIAL_set1_certificate_properties(
+         // See draft-ietf-tls-trust-anchor-ids-06, Section 7.1.
+         // `SSL_CREDENTIAL_set1_trust_anchor_id` will check that `data` is
+         // valid.
++        // A credential setter accepts an empty ID to clear local configuration,
++        // but an empty ID is invalid in a serialized certificate property.
++        if (CBS_len(&data) == 0) {
++          OPENSSL_PUT_ERROR(SSL, SSL_R_INVALID_TRUST_ANCHOR_ID);
++          return 0;
++        }
+         if (!SSL_CREDENTIAL_set1_trust_anchor_id(cred_impl, CBS_data(&data),
+                                                  CBS_len(&data))) {
+           return 0;
+diff --git a/include/openssl/prefix_symbols.h b/include/openssl/prefix_symbols.h
+index 236af6b7..90ef13d0 100644
+--- a/include/openssl/prefix_symbols.h
++++ b/include/openssl/prefix_symbols.h
+@@ -1779,6 +1779,12 @@
+ #pragma redefine_extname RAMA_SSL_set_tls13_server_ciphers BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SSL_set_tls13_server_ciphers)
+ #pragma redefine_extname RAMA_SSL_set_raw_cipher_list BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SSL_set_raw_cipher_list)
+ #pragma redefine_extname RAMA_SSL_set_cert_compression_algs BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SSL_set_cert_compression_algs)
++#pragma redefine_extname RAMA_SHA1 BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SHA1)
++#pragma redefine_extname RAMA_SHA224 BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SHA224)
++#pragma redefine_extname RAMA_SHA256 BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SHA256)
++#pragma redefine_extname RAMA_SHA384 BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SHA384)
++#pragma redefine_extname RAMA_SHA512 BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SHA512)
++#pragma redefine_extname RAMA_SHA512_256 BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAMA_SHA512_256)
+ #pragma redefine_extname RAND_OpenSSL BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAND_OpenSSL)
+ #pragma redefine_extname RAND_SSLeay BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAND_SSLeay)
+ #pragma redefine_extname RAND_add BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAND_add)
+@@ -1946,6 +1952,7 @@
+ #pragma redefine_extname SSL_COMP_get_id BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_COMP_get_id)
+ #pragma redefine_extname SSL_COMP_get_name BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_COMP_get_name)
+ #pragma redefine_extname SSL_CREDENTIAL_add1_trust_anchor_group BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CREDENTIAL_add1_trust_anchor_group)
++#pragma redefine_extname SSL_CREDENTIAL_add1_trust_anchor_group_inclusion BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CREDENTIAL_add1_trust_anchor_group_inclusion)
+ #pragma redefine_extname SSL_CREDENTIAL_dup_ref BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CREDENTIAL_dup_ref)
+ #pragma redefine_extname SSL_CREDENTIAL_free BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CREDENTIAL_free)
+ #pragma redefine_extname SSL_CREDENTIAL_get0_pre_shared_key_id BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CREDENTIAL_get0_pre_shared_key_id)
+@@ -4982,6 +4989,12 @@
+ #define RAMA_SSL_set_tls13_server_ciphers BORINGSSL_ADD_PREFIX(RAMA_SSL_set_tls13_server_ciphers)
+ #define RAMA_SSL_set_raw_cipher_list BORINGSSL_ADD_PREFIX(RAMA_SSL_set_raw_cipher_list)
+ #define RAMA_SSL_set_cert_compression_algs BORINGSSL_ADD_PREFIX(RAMA_SSL_set_cert_compression_algs)
++#define RAMA_SHA1 BORINGSSL_ADD_PREFIX(RAMA_SHA1)
++#define RAMA_SHA224 BORINGSSL_ADD_PREFIX(RAMA_SHA224)
++#define RAMA_SHA256 BORINGSSL_ADD_PREFIX(RAMA_SHA256)
++#define RAMA_SHA384 BORINGSSL_ADD_PREFIX(RAMA_SHA384)
++#define RAMA_SHA512 BORINGSSL_ADD_PREFIX(RAMA_SHA512)
++#define RAMA_SHA512_256 BORINGSSL_ADD_PREFIX(RAMA_SHA512_256)
+ #define RAND_OpenSSL BORINGSSL_ADD_PREFIX(RAND_OpenSSL)
+ #define RAND_SSLeay BORINGSSL_ADD_PREFIX(RAND_SSLeay)
+ #define RAND_add BORINGSSL_ADD_PREFIX(RAND_add)
+@@ -5149,6 +5162,7 @@
+ #define SSL_COMP_get_id BORINGSSL_ADD_PREFIX(SSL_COMP_get_id)
+ #define SSL_COMP_get_name BORINGSSL_ADD_PREFIX(SSL_COMP_get_name)
+ #define SSL_CREDENTIAL_add1_trust_anchor_group BORINGSSL_ADD_PREFIX(SSL_CREDENTIAL_add1_trust_anchor_group)
++#define SSL_CREDENTIAL_add1_trust_anchor_group_inclusion BORINGSSL_ADD_PREFIX(SSL_CREDENTIAL_add1_trust_anchor_group_inclusion)
+ #define SSL_CREDENTIAL_dup_ref BORINGSSL_ADD_PREFIX(SSL_CREDENTIAL_dup_ref)
+ #define SSL_CREDENTIAL_free BORINGSSL_ADD_PREFIX(SSL_CREDENTIAL_free)
+ #define SSL_CREDENTIAL_get0_pre_shared_key_id BORINGSSL_ADD_PREFIX(SSL_CREDENTIAL_get0_pre_shared_key_id)

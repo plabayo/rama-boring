@@ -245,6 +245,11 @@ impl SslCredentialBuilder {
     /// metadata to affect selection. This does not establish trust in that issuer.
     #[corresponds(SSL_CREDENTIAL_set1_trust_anchor_id)]
     pub fn set_trust_anchor_id(&mut self, id: &[u8]) -> Result<(), ErrorStack> {
+        // SAFETY: the builder owns a live X.509 credential and this borrow is
+        // exclusive. The slice pointer is non-null and readable for id.len()
+        // bytes. The native setter reads none for an empty ID and clears the
+        // old ID. Otherwise it validates and copies the bytes before returning.
+        // It retains no input pointer and invokes no callbacks.
         unsafe {
             cvt(ffi::SSL_CREDENTIAL_set1_trust_anchor_id(
                 self.0.as_ptr(),
@@ -264,6 +269,10 @@ impl SslCredentialBuilder {
         min: u64,
         max: u64,
     ) -> Result<(), ErrorStack> {
+        // SAFETY: the builder owns a live X.509 credential. The native setter
+        // reads exactly base.len() bytes from this slice during the call,
+        // encodes both bounds by value, and copies the pattern into credential
+        // storage. It retains no borrow and invokes no user callbacks.
         unsafe {
             cvt(ffi::SSL_CREDENTIAL_add1_trust_anchor_group_inclusion(
                 self.0.as_ptr(),

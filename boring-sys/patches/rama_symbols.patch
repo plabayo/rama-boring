@@ -1,8 +1,8 @@
 diff --git a/include/openssl/prefix_symbols.h b/include/openssl/prefix_symbols.h
-index 6e68c58d1..6b30e4f56 100644
+index cc1f01c60..f7efe2709 100644
 --- a/include/openssl/prefix_symbols.h
 +++ b/include/openssl/prefix_symbols.h
-@@ -1413,6 +1413,16 @@
+@@ -1444,6 +1444,16 @@
  #pragma redefine_extname ISSUING_DIST_POINT_free BORINGSSL_ADD_USER_LABEL_AND_PREFIX(ISSUING_DIST_POINT_free)
  #pragma redefine_extname ISSUING_DIST_POINT_it BORINGSSL_ADD_USER_LABEL_AND_PREFIX(ISSUING_DIST_POINT_it)
  #pragma redefine_extname ISSUING_DIST_POINT_new BORINGSSL_ADD_USER_LABEL_AND_PREFIX(ISSUING_DIST_POINT_new)
@@ -19,7 +19,7 @@ index 6e68c58d1..6b30e4f56 100644
  #pragma redefine_extname MD4 BORINGSSL_ADD_USER_LABEL_AND_PREFIX(MD4)
  #pragma redefine_extname MD4_Final BORINGSSL_ADD_USER_LABEL_AND_PREFIX(MD4_Final)
  #pragma redefine_extname MD4_Init BORINGSSL_ADD_USER_LABEL_AND_PREFIX(MD4_Init)
-@@ -1721,6 +1731,20 @@
+@@ -1755,6 +1765,20 @@
  #pragma redefine_extname POLICY_MAPPINGS_it BORINGSSL_ADD_USER_LABEL_AND_PREFIX(POLICY_MAPPINGS_it)
  #pragma redefine_extname POLICY_MAPPING_free BORINGSSL_ADD_USER_LABEL_AND_PREFIX(POLICY_MAPPING_free)
  #pragma redefine_extname POLICY_MAPPING_new BORINGSSL_ADD_USER_LABEL_AND_PREFIX(POLICY_MAPPING_new)
@@ -40,7 +40,15 @@ index 6e68c58d1..6b30e4f56 100644
  #pragma redefine_extname RAND_OpenSSL BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAND_OpenSSL)
  #pragma redefine_extname RAND_SSLeay BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAND_SSLeay)
  #pragma redefine_extname RAND_add BORINGSSL_ADD_USER_LABEL_AND_PREFIX(RAND_add)
-@@ -2373,6 +2397,7 @@
+@@ -2067,6 +2091,7 @@
+ #pragma redefine_extname SSL_CTX_set_ex_data BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CTX_set_ex_data)
+ #pragma redefine_extname SSL_CTX_set_false_start_allowed_without_alpn BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CTX_set_false_start_allowed_without_alpn)
+ #pragma redefine_extname SSL_CTX_set_grease_enabled BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CTX_set_grease_enabled)
++#pragma redefine_extname SSL_CTX_set_grease_sigalgs_enabled BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CTX_set_grease_sigalgs_enabled)
+ #pragma redefine_extname SSL_CTX_set_info_callback BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CTX_set_info_callback)
+ #pragma redefine_extname SSL_CTX_set_keylog_callback BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CTX_set_keylog_callback)
+ #pragma redefine_extname SSL_CTX_set_max_cert_list BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_CTX_set_max_cert_list)
+@@ -2409,6 +2434,7 @@
  #pragma redefine_extname SSL_set_compliance_policy BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_compliance_policy)
  #pragma redefine_extname SSL_set_connect_state BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_connect_state)
  #pragma redefine_extname SSL_set_custom_verify BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_custom_verify)
@@ -48,7 +56,7 @@ index 6e68c58d1..6b30e4f56 100644
  #pragma redefine_extname SSL_set_early_data_enabled BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_early_data_enabled)
  #pragma redefine_extname SSL_set_enable_ech_grease BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_enable_ech_grease)
  #pragma redefine_extname SSL_set_ex_data BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_ex_data)
-@@ -2402,6 +2427,7 @@
+@@ -2438,6 +2464,7 @@
  #pragma redefine_extname SSL_set_quic_use_legacy_codepoint BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_quic_use_legacy_codepoint)
  #pragma redefine_extname SSL_set_quiet_shutdown BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_quiet_shutdown)
  #pragma redefine_extname SSL_set_read_ahead BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_read_ahead)
@@ -56,7 +64,7 @@ index 6e68c58d1..6b30e4f56 100644
  #pragma redefine_extname SSL_set_reject_unusable_ech_config BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_reject_unusable_ech_config)
  #pragma redefine_extname SSL_set_renegotiate_mode BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_renegotiate_mode)
  #pragma redefine_extname SSL_set_resumption_across_names_enabled BORINGSSL_ADD_USER_LABEL_AND_PREFIX(SSL_set_resumption_across_names_enabled)
-@@ -4550,6 +4576,16 @@
+@@ -4619,6 +4646,16 @@
  #define ISSUING_DIST_POINT_free BORINGSSL_ADD_PREFIX(ISSUING_DIST_POINT_free)
  #define ISSUING_DIST_POINT_it BORINGSSL_ADD_PREFIX(ISSUING_DIST_POINT_it)
  #define ISSUING_DIST_POINT_new BORINGSSL_ADD_PREFIX(ISSUING_DIST_POINT_new)
@@ -73,7 +81,7 @@ index 6e68c58d1..6b30e4f56 100644
  #define MD4 BORINGSSL_ADD_PREFIX(MD4)
  #define MD4_Final BORINGSSL_ADD_PREFIX(MD4_Final)
  #define MD4_Init BORINGSSL_ADD_PREFIX(MD4_Init)
-@@ -4858,6 +4894,20 @@
+@@ -4930,6 +4967,20 @@
  #define POLICY_MAPPINGS_it BORINGSSL_ADD_PREFIX(POLICY_MAPPINGS_it)
  #define POLICY_MAPPING_free BORINGSSL_ADD_PREFIX(POLICY_MAPPING_free)
  #define POLICY_MAPPING_new BORINGSSL_ADD_PREFIX(POLICY_MAPPING_new)
@@ -94,7 +102,15 @@ index 6e68c58d1..6b30e4f56 100644
  #define RAND_OpenSSL BORINGSSL_ADD_PREFIX(RAND_OpenSSL)
  #define RAND_SSLeay BORINGSSL_ADD_PREFIX(RAND_SSLeay)
  #define RAND_add BORINGSSL_ADD_PREFIX(RAND_add)
-@@ -5510,6 +5560,7 @@
+@@ -5242,6 +5293,7 @@
+ #define SSL_CTX_set_ex_data BORINGSSL_ADD_PREFIX(SSL_CTX_set_ex_data)
+ #define SSL_CTX_set_false_start_allowed_without_alpn BORINGSSL_ADD_PREFIX(SSL_CTX_set_false_start_allowed_without_alpn)
+ #define SSL_CTX_set_grease_enabled BORINGSSL_ADD_PREFIX(SSL_CTX_set_grease_enabled)
++#define SSL_CTX_set_grease_sigalgs_enabled BORINGSSL_ADD_PREFIX(SSL_CTX_set_grease_sigalgs_enabled)
+ #define SSL_CTX_set_info_callback BORINGSSL_ADD_PREFIX(SSL_CTX_set_info_callback)
+ #define SSL_CTX_set_keylog_callback BORINGSSL_ADD_PREFIX(SSL_CTX_set_keylog_callback)
+ #define SSL_CTX_set_max_cert_list BORINGSSL_ADD_PREFIX(SSL_CTX_set_max_cert_list)
+@@ -5584,6 +5636,7 @@
  #define SSL_set_compliance_policy BORINGSSL_ADD_PREFIX(SSL_set_compliance_policy)
  #define SSL_set_connect_state BORINGSSL_ADD_PREFIX(SSL_set_connect_state)
  #define SSL_set_custom_verify BORINGSSL_ADD_PREFIX(SSL_set_custom_verify)
@@ -102,7 +118,7 @@ index 6e68c58d1..6b30e4f56 100644
  #define SSL_set_early_data_enabled BORINGSSL_ADD_PREFIX(SSL_set_early_data_enabled)
  #define SSL_set_enable_ech_grease BORINGSSL_ADD_PREFIX(SSL_set_enable_ech_grease)
  #define SSL_set_ex_data BORINGSSL_ADD_PREFIX(SSL_set_ex_data)
-@@ -5539,6 +5590,7 @@
+@@ -5613,6 +5666,7 @@
  #define SSL_set_quic_use_legacy_codepoint BORINGSSL_ADD_PREFIX(SSL_set_quic_use_legacy_codepoint)
  #define SSL_set_quiet_shutdown BORINGSSL_ADD_PREFIX(SSL_set_quiet_shutdown)
  #define SSL_set_read_ahead BORINGSSL_ADD_PREFIX(SSL_set_read_ahead)
@@ -111,13 +127,14 @@ index 6e68c58d1..6b30e4f56 100644
  #define SSL_set_renegotiate_mode BORINGSSL_ADD_PREFIX(SSL_set_renegotiate_mode)
  #define SSL_set_resumption_across_names_enabled BORINGSSL_ADD_PREFIX(SSL_set_resumption_across_names_enabled)
 diff --git a/include/openssl/base.h b/include/openssl/base.h
+index 39afcde3..95fb1c59 100644
 --- a/include/openssl/base.h
 +++ b/include/openssl/base.h
-@@ -343,6 +343,10 @@
+@@ -344,6 +344,10 @@ typedef struct ssl_ech_keys_st SSL_ECH_KEYS;
  typedef struct ssl_method_st SSL_METHOD;
  typedef struct ssl_private_key_method_st SSL_PRIVATE_KEY_METHOD;
  typedef struct ssl_quic_method_st SSL_QUIC_METHOD;
-+// This opaque type has out-of-line C++ destructors outside the bssl namespace.
++// Keep the global C++ tag distinct from older BoringSSL session definitions.
 +#if defined(BORINGSSL_PREFIX)
 +#define ssl_session_st BORINGSSL_ADD_PREFIX(ssl_session_st)
 +#endif

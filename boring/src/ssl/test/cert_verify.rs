@@ -130,3 +130,53 @@ fn callback_receives_correct_chain() {
 
     client.connect();
 }
+
+#[test]
+fn tls_peer_sha1_certificate_policy_uses_the_initialized_store_context() {
+    use crate::pkey::PKey;
+    use crate::x509::{verify::X509VerifyFlags, X509VerifyError, X509};
+    use std::sync::{Arc, Mutex};
+
+    let ca = X509::from_pem(include_bytes!("../../../test/root-ca.pem")).unwrap();
+    let ca_key = PKey::private_key_from_pem(include_bytes!("../../../test/root-ca.key")).unwrap();
+    let template = X509::from_pem(include_bytes!("../../../test/cert.pem")).unwrap();
+    let mut leaf = X509::builder().unwrap();
+    leaf.set_version(2).unwrap();
+    leaf.set_serial_number(template.serial_number()).unwrap();
+    leaf.set_subject_name(template.subject_name()).unwrap();
+    leaf.set_issuer_name(ca.subject_name()).unwrap();
+    leaf.set_not_before(template.not_before()).unwrap();
+    leaf.set_not_after(template.not_after()).unwrap();
+    leaf.set_pubkey(&template.public_key().unwrap()).unwrap();
+    leaf.sign(&ca_key, MessageDigest::sha1()).unwrap();
+    let leaf = leaf.build();
+
+    for reject_sha1 in [false, true] {
+        let mut server = Server::builder();
+        server.ctx().set_certificate(&leaf).unwrap();
+        if reject_sha1 {
+            server.should_error();
+        }
+        let server = server.build();
+        let mut client = server.client_with_root_ca();
+        client.ctx().set_verify(SslVerifyMode::PEER);
+        if reject_sha1 {
+            let observed = Arc::new(Mutex::new(None));
+            let result = observed.clone();
+            client.ctx().set_cert_verify_callback(move |ctx| {
+                ctx.verify_param_mut()
+                    .clear_flags(X509VerifyFlags::ALLOW_SHA1);
+                let verified = ctx.verify_cert().unwrap_or(false);
+                *result.lock().unwrap() = ctx.verify_result().err();
+                verified
+            });
+            client.connect_err();
+            assert_eq!(
+                *observed.lock().unwrap(),
+                Some(X509VerifyError::CERT_SIGNATURE_FAILURE)
+            );
+        } else {
+            client.connect();
+        }
+    }
+}

@@ -1,8 +1,8 @@
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 3b48c2a..2afc546 100644
+index b5a149db7..02a22c607 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -1739,8 +1739,19 @@ OPENSSL_EXPORT int SSL_CTX_set_strict_cipher_list(SSL_CTX *ctx,
+@@ -1810,8 +1810,19 @@ OPENSSL_EXPORT int SSL_CTX_set_strict_cipher_list(SSL_CTX *ctx,
  // garbage inputs, unless an empty cipher list results.
  OPENSSL_EXPORT int SSL_CTX_set_cipher_list(SSL_CTX *ctx, const char *str);
  
@@ -24,7 +24,7 @@ index 3b48c2a..2afc546 100644
  // meaningless. It returns one on success and zero on failure.
  OPENSSL_EXPORT int SSL_set_strict_cipher_list(SSL *ssl, const char *str);
  
-@@ -3601,6 +3612,8 @@ OPENSSL_EXPORT int SSL_CTX_add_cert_compression_alg(
+@@ -3716,6 +3727,8 @@ OPENSSL_EXPORT int SSL_CTX_add_cert_compression_alg(
      SSL_CTX *ctx, uint16_t alg_id, ssl_cert_compression_func_t compress,
      ssl_cert_decompression_func_t decompress);
  
@@ -33,7 +33,7 @@ index 3b48c2a..2afc546 100644
  
  // Next protocol negotiation.
  //
-@@ -4200,6 +4213,10 @@ OPENSSL_EXPORT SSL_CREDENTIAL *SSL_CREDENTIAL_new_spake2plusv1_server(
+@@ -4316,6 +4329,10 @@ OPENSSL_EXPORT SSL_CREDENTIAL *SSL_CREDENTIAL_new_spake2plusv1_server(
      size_t w0_len, const uint8_t *registration_record,
      size_t registration_record_len);
  
@@ -44,7 +44,7 @@ index 3b48c2a..2afc546 100644
  
  // QUIC integration.
  //
-@@ -5396,11 +5413,11 @@ OPENSSL_EXPORT void SSL_CTX_set_select_certificate_cb(
+@@ -5520,11 +5537,11 @@ OPENSSL_EXPORT void SSL_CTX_set_select_certificate_cb(
  OPENSSL_EXPORT void SSL_CTX_set_dos_protection_cb(
      SSL_CTX *ctx, int (*cb)(const SSL_CLIENT_HELLO *));
  
@@ -61,7 +61,18 @@ index 3b48c2a..2afc546 100644
  OPENSSL_EXPORT void SSL_CTX_set_reverify_on_resume(SSL_CTX *ctx, int enabled);
  
  // SSL_ST_* are possible values for `SSL_state`, the bitmasks that make them up,
-@@ -5565,7 +5582,225 @@ OPENSSL_EXPORT void SSL_CTX_set_grease_sigalgs_enabled(SSL_CTX *ctx,
+@@ -5678,11 +5695,236 @@ OPENSSL_EXPORT void SSL_CTX_set_retain_only_sha256_of_client_certs(SSL_CTX *ctx,
+ // CertificateRequest messages should also be GREASE'd.
+ OPENSSL_EXPORT void SSL_CTX_set_grease_enabled(SSL_CTX *ctx, int enabled);
+ 
++// SSL_CTX_set_grease_sigalgs_enabled configures whether sockets on `ctx` should
++// send a GREASE value in signature_algorithms extensions in ClientHello
++// messages. See RFC 8701.
++// This fork retains independent control of signature algorithm GREASE.
++OPENSSL_EXPORT void SSL_CTX_set_grease_sigalgs_enabled(SSL_CTX *ctx,
++                                                       int enabled);
++
+ // SSL_CTX_set_permute_extensions configures whether sockets on `ctx` should
  // permute extensions. For now, this is only implemented for the ClientHello.
  OPENSSL_EXPORT void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled);
  
@@ -289,7 +300,7 @@ index 3b48c2a..2afc546 100644
  OPENSSL_EXPORT void SSL_set_permute_extensions(SSL *ssl, int enabled);
  
 diff --git a/include/openssl/tls1.h b/include/openssl/tls1.h
-index f4b3484..30cf143 100644
+index f4b348481..30cf14375 100644
 --- a/include/openssl/tls1.h
 +++ b/include/openssl/tls1.h
 @@ -93,6 +93,9 @@ extern "C" {
@@ -311,20 +322,21 @@ index f4b3484..30cf143 100644
  #define TLSEXT_MAXLEN_host_name 255
  
 diff --git a/ssl/encrypted_client_hello.cc b/ssl/encrypted_client_hello.cc
-index 0cf1fc3..9a85981 100644
+index a8bec51d4..3da0a2681 100644
 --- a/ssl/encrypted_client_hello.cc
 +++ b/ssl/encrypted_client_hello.cc
-@@ -748,11 +748,19 @@ static bool setup_ech_grease(SSL_HANDSHAKE *hs) {
-   const bool has_aes_hw = hs->ssl->config->aes_hw_override
-                               ? hs->ssl->config->aes_hw_override_value
-                               : EVP_has_aes_hardware();
--  const EVP_HPKE_AEAD *aead =
--      has_aes_hw ? EVP_hpke_aes_128_gcm() : EVP_hpke_chacha20_poly1305();
+@@ -741,12 +741,19 @@ static bool setup_ech_grease(SSL_HANDSHAKE *hs) {
+   }
+ 
+   const uint16_t kdf_id = EVP_HPKE_HKDF_SHA256;
+-  const EVP_HPKE_AEAD *aead = EVP_has_aes_hardware()
+-                                  ? EVP_hpke_aes_128_gcm()
+-                                  : EVP_hpke_chacha20_poly1305();
 +  const RamaConnectionConfig *rama = hs->config->rama.get();
 +  const bool shaped = rama != nullptr && rama->ech_grease_kdf_id != 0;
 +  const EVP_HPKE_AEAD *aead = shaped
 +                                  ? get_ech_aead(rama->ech_grease_aead_id)
-+                                  : (has_aes_hw ? EVP_hpke_aes_128_gcm()
++                                  : (EVP_has_aes_hardware() ? EVP_hpke_aes_128_gcm()
 +                                                : EVP_hpke_chacha20_poly1305());
    static_assert(ssl_grease_ech_config_id < sizeof(hs->grease_seed),
                  "hs->grease_seed is too small");
@@ -336,7 +348,7 @@ index 0cf1fc3..9a85981 100644
  
    uint8_t enc[X25519_PUBLIC_VALUE_LEN];
    uint8_t private_key_unused[X25519_PRIVATE_KEY_LEN];
-@@ -774,7 +782,8 @@ static bool setup_ech_grease(SSL_HANDSHAKE *hs) {
+@@ -768,7 +775,8 @@ static bool setup_ech_grease(SSL_HANDSHAKE *hs) {
    // estimate maximum_name_length to be between 32 and 100 bytes. Then round up
    // to a multiple of 32, to match RFC 9849, section 6.1.3.
    const size_t payload_len =
@@ -347,7 +359,7 @@ index 0cf1fc3..9a85981 100644
    CBB enc_cbb, payload_cbb;
    uint8_t *payload;
 diff --git a/ssl/extensions.cc b/ssl/extensions.cc
-index 90238d9..efb3612 100644
+index 8d0b99fc..3a122809 100644
 --- a/ssl/extensions.cc
 +++ b/ssl/extensions.cc
 @@ -35,6 +35,7 @@
@@ -358,7 +370,7 @@ index 90238d9..efb3612 100644
  #include <openssl/mem.h>
  #include <openssl/nid.h>
  #include <openssl/pool.h>
-@@ -692,13 +693,31 @@ static bool ext_ech_add_serverhello(SSL_HANDSHAKE *hs, CBB *out) {
+@@ -694,13 +695,31 @@ static bool ext_ech_add_serverhello(SSL_HANDSHAKE *hs, CBB *out) {
  //
  // https://tools.ietf.org/html/rfc5746
  
@@ -393,7 +405,7 @@ index 90238d9..efb3612 100644
      return true;
    }
  
-@@ -861,7 +880,9 @@ static bool ext_ems_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -863,7 +882,9 @@ static bool ext_ems_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
                                      CBB *out_compressible,
                                      ssl_client_hello_type_t type) {
    // Extended master secret is not necessary in TLS 1.3.
@@ -404,7 +416,7 @@ index 90238d9..efb3612 100644
      return true;
    }
  
-@@ -1028,8 +1049,33 @@ static bool ext_sigalgs_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -1030,8 +1051,33 @@ static bool ext_sigalgs_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
        !CBB_add_u16_length_prefixed(&contents, &sigalgs_cbb)) {
      return false;
    }
@@ -434,12 +446,12 @@ index 90238d9..efb3612 100644
 +  }
 +
    // Add a fake signature algorithm. See RFC 8701.
--  if (hs->ssl->ctx->grease_sigalgs_enabled &&
+-  if (hs->ssl->ctx->grease_enabled &&
 +  if (rama_grease_enabled(hs, RAMA_SSL_GREASE_SIGNATURE_ALGORITHMS) &&
        !CBB_add_u16(&sigalgs_cbb,
                     ssl_get_grease_value(hs, ssl_grease_signature_algorithm))) {
      return false;
-@@ -1866,7 +1912,9 @@ static bool ext_ec_point_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -1868,7 +1914,9 @@ static bool ext_ec_point_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
                                           CBB *out_compressible,
                                           ssl_client_hello_type_t type) {
    // The point format extension is unnecessary in TLS 1.3.
@@ -450,7 +462,7 @@ index 90238d9..efb3612 100644
      return true;
    }
  
-@@ -1945,6 +1993,19 @@ bool ssl_setup_pre_shared_keys(SSL_HANDSHAKE *hs) {
+@@ -1947,6 +1995,19 @@ bool ssl_setup_pre_shared_keys(SSL_HANDSHAKE *hs) {
      return false;
    }
  
@@ -470,7 +482,33 @@ index 90238d9..efb3612 100644
    const uint16_t epsk_protocol =
        SSL_is_dtls(ssl) ? DTLS1_3_VERSION : TLS1_3_VERSION;
  #if defined(TLS1_4_VERSION)
-@@ -2266,7 +2327,7 @@ static bool ext_psk_key_exchange_modes_add_clienthello(
+@@ -1979,6 +2040,25 @@ static bool should_offer_psk(const SSL_HANDSHAKE *hs,
+          type != ssl_client_hello_outer;
+ }
+ 
++static size_t ext_pre_shared_key_clienthello_length(
++    const SSL_HANDSHAKE *hs, ssl_client_hello_type_t type) {
++  if (!should_offer_psk(hs, type)) {
++    return 0;
++  }
++
++  // extension value, extension length, identities length, binders length.
++  size_t ret = 2 + 2 + 2 + 2;
++  for (const auto &psk : hs->pre_shared_keys) {
++    // identity
++    ret += 2 + ssl_pre_shared_key_identity(psk).size();
++    // obfuscated_ticket_age
++    ret += 4;
++    // binder
++    ret += 1 + EVP_MD_size(ssl_pre_shared_key_hash(psk));
++  }
++  return ret;
++}
++
+ // ext_pre_shared_key_add_clienthello writes a pre_shared_key extension to
+ // `out_extensions` and flushes `out_client_hello`, invalidating
+ // `out_extensions`. `out_extensions` must be a child of `out_client_hello`.
+@@ -2249,7 +2329,7 @@ static bool ext_psk_key_exchange_modes_add_clienthello(
    }
    // We do not support resumption with PAKEs, so do not offer any PSK key
    // exchange modes, to signal the server not to send a ticket.
@@ -479,7 +517,7 @@ index 90238d9..efb3612 100644
      return true;
    }
  
-@@ -2428,6 +2489,55 @@ bool ssl_setup_key_shares(SSL_HANDSHAKE *hs, uint16_t override_group_id) {
+@@ -2411,6 +2491,55 @@ bool ssl_setup_key_shares(SSL_HANDSHAKE *hs, uint16_t override_group_id) {
      return false;
    }
  
@@ -535,7 +573,7 @@ index 90238d9..efb3612 100644
    std::optional<Span<const uint16_t>> selected_key_shares;
  
    // This is used for HelloRetryRequest, where we have already been given the
-@@ -2487,7 +2597,8 @@ bool ssl_setup_key_shares(SSL_HANDSHAKE *hs, uint16_t override_group_id) {
+@@ -2470,7 +2599,8 @@ bool ssl_setup_key_shares(SSL_HANDSHAKE *hs, uint16_t override_group_id) {
      return false;
    }
  
@@ -545,7 +583,7 @@ index 90238d9..efb3612 100644
      // Add a fake group. See RFC 8701.
      if (!CBB_add_u16(cbb.get(), ssl_get_grease_value(hs, ssl_grease_group)) ||
          !CBB_add_u16(cbb.get(), 1 /* length */) ||
-@@ -2521,10 +2632,11 @@ static bool ext_key_share_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -2504,10 +2634,11 @@ static bool ext_key_share_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
    }
  
    // The caller may explicitly configure empty key shares to request a
@@ -559,7 +597,7 @@ index 90238d9..efb3612 100644
  
    CBB contents, kse_bytes;
    if (!CBB_add_u16(out_compressible, TLSEXT_TYPE_key_share) ||
-@@ -2675,7 +2787,6 @@ bool ssl_ext_key_share_add_serverhello(SSL_HANDSHAKE *hs, CBB *out) {
+@@ -2658,7 +2789,6 @@ bool ssl_ext_key_share_add_serverhello(SSL_HANDSHAKE *hs, CBB *out) {
  static bool ext_supported_versions_add_clienthello(
      const SSL_HANDSHAKE *hs, CBB *out, CBB *out_compressible,
      ssl_client_hello_type_t type) {
@@ -567,7 +605,7 @@ index 90238d9..efb3612 100644
    if (hs->max_version <= TLS1_2_VERSION) {
      return true;
    }
-@@ -2693,15 +2804,47 @@ static bool ext_supported_versions_add_clienthello(
+@@ -2676,15 +2806,47 @@ static bool ext_supported_versions_add_clienthello(
      return false;
    }
  
@@ -619,7 +657,7 @@ index 90238d9..efb3612 100644
    if (!ssl_add_supported_versions(hs, &versions, extra_min_version) ||
        !CBB_flush(out)) {
      return false;
-@@ -2744,7 +2887,6 @@ static bool ext_supported_groups_add_clienthello(const SSL_HANDSHAKE *hs,
+@@ -2727,7 +2889,6 @@ static bool ext_supported_groups_add_clienthello(const SSL_HANDSHAKE *hs,
                                                   CBB *out,
                                                   CBB *out_compressible,
                                                   ssl_client_hello_type_t type) {
@@ -627,7 +665,7 @@ index 90238d9..efb3612 100644
    // In PAKE mode, supported_groups and key_share are not used.
    if (hs->pake_prover != nullptr) {
      return true;
-@@ -2757,8 +2899,39 @@ static bool ext_supported_groups_add_clienthello(const SSL_HANDSHAKE *hs,
+@@ -2740,8 +2901,39 @@ static bool ext_supported_groups_add_clienthello(const SSL_HANDSHAKE *hs,
      return false;
    }
  
@@ -668,7 +706,7 @@ index 90238d9..efb3612 100644
        !CBB_add_u16(&groups_bytes, ssl_get_grease_value(hs, ssl_grease_group))) {
      return false;
    }
-@@ -3303,6 +3476,32 @@ static bool ext_quic_transport_params_add_serverhello_legacy(SSL_HANDSHAKE *hs,
+@@ -3291,6 +3483,32 @@ static bool ext_quic_transport_params_add_serverhello_legacy(SSL_HANDSHAKE *hs,
  static bool ext_delegated_credential_add_clienthello(
      const SSL_HANDSHAKE *hs, CBB *out, CBB *out_compressible,
      ssl_client_hello_type_t type) {
@@ -701,7 +739,7 @@ index 90238d9..efb3612 100644
    return true;
  }
  
-@@ -3328,6 +3527,30 @@ static bool ext_delegated_credential_parse_clienthello(SSL_HANDSHAKE *hs,
+@@ -3316,6 +3534,30 @@ static bool ext_delegated_credential_parse_clienthello(SSL_HANDSHAKE *hs,
    return true;
  }
  
@@ -732,7 +770,7 @@ index 90238d9..efb3612 100644
  // Certificate compression
  
  static bool cert_compression_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
-@@ -3336,10 +3559,28 @@ static bool cert_compression_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -3324,10 +3566,28 @@ static bool cert_compression_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
    bool first = true;
    CBB contents, algs;
  
@@ -763,7 +801,7 @@ index 90238d9..efb3612 100644
  
      if (first &&
          (!CBB_add_u16(out_compressible, TLSEXT_TYPE_cert_compression) ||
-@@ -3392,7 +3633,11 @@ static bool cert_compression_parse_clienthello(SSL_HANDSHAKE *hs,
+@@ -3380,7 +3640,11 @@ static bool cert_compression_parse_clienthello(SSL_HANDSHAKE *hs,
      return false;
    }
  
@@ -776,7 +814,7 @@ index 90238d9..efb3612 100644
    size_t given_alg_idx = 0;
  
    while (CBS_len(&alg_ids) > 0) {
-@@ -3406,8 +3651,22 @@ static bool cert_compression_parse_clienthello(SSL_HANDSHAKE *hs,
+@@ -3394,8 +3658,22 @@ static bool cert_compression_parse_clienthello(SSL_HANDSHAKE *hs,
      for (size_t i = 0; i < num_algs; i++) {
        const auto &alg = ctx->cert_compression_algs[i];
        if (alg.alg_id == alg_id && alg.compress != nullptr) {
@@ -801,7 +839,7 @@ index 90238d9..efb3612 100644
          }
          break;
        }
-@@ -3421,10 +3680,10 @@ static bool cert_compression_parse_clienthello(SSL_HANDSHAKE *hs,
+@@ -3409,10 +3687,10 @@ static bool cert_compression_parse_clienthello(SSL_HANDSHAKE *hs,
      }
    }
  
@@ -814,7 +852,7 @@ index 90238d9..efb3612 100644
    }
  
    return true;
-@@ -4260,6 +4519,13 @@ static const struct tls_extension kExtensions[] = {
+@@ -4248,6 +4526,13 @@ static const struct tls_extension kExtensions[] = {
          cert_compression_parse_clienthello,
          cert_compression_add_serverhello,
      },
@@ -828,7 +866,7 @@ index 90238d9..efb3612 100644
      {
          TLSEXT_TYPE_delegated_credential,
          ext_delegated_credential_add_clienthello,
-@@ -4342,6 +4608,209 @@ static_assert(kNumExtensions <=
+@@ -4330,6 +4615,209 @@ static_assert(kNumExtensions <=
                    sizeof(((SSL_HANDSHAKE *)nullptr)->extensions.received) * 8,
                "too many extensions for received bitset");
  
@@ -1038,7 +1076,7 @@ index 90238d9..efb3612 100644
  bool ssl_setup_extension_permutation(SSL_HANDSHAKE *hs) {
    if (!hs->config->permute_extensions) {
      return true;
-@@ -4390,6 +4859,133 @@ static bool add_padding_extension(CBB *cbb, uint16_t ext, size_t len) {
+@@ -4378,6 +4866,133 @@ static bool add_padding_extension(CBB *cbb, uint16_t ext, size_t len) {
    return CBB_flush(cbb);
  }
  
@@ -1172,7 +1210,7 @@ index 90238d9..efb3612 100644
  static bool ssl_add_clienthello_tlsext_inner(SSL_HANDSHAKE *hs, CBB *out,
                                               CBB *out_encoded) {
    // When writing ClientHelloInner, we construct the real and encoded
-@@ -4397,7 +4993,6 @@ static bool ssl_add_clienthello_tlsext_inner(SSL_HANDSHAKE *hs, CBB *out,
+@@ -4385,7 +5000,6 @@ static bool ssl_add_clienthello_tlsext_inner(SSL_HANDSHAKE *hs, CBB *out,
    // are written to `extensions` and copied to `extensions_encoded`. Compressed
    // extensions are buffered in `compressed` and written to the end. (ECH can
    // only compress contiguous extensions.)
@@ -1180,7 +1218,7 @@ index 90238d9..efb3612 100644
    bssl::ScopedCBB compressed, outer_extensions;
    CBB extensions, extensions_encoded;
    if (!CBB_add_u16_length_prefixed(out, &extensions) ||
-@@ -4410,7 +5005,7 @@ static bool ssl_add_clienthello_tlsext_inner(SSL_HANDSHAKE *hs, CBB *out,
+@@ -4398,7 +5012,7 @@ static bool ssl_add_clienthello_tlsext_inner(SSL_HANDSHAKE *hs, CBB *out,
  
    hs->inner_extensions_sent = 0;
  
@@ -1189,7 +1227,7 @@ index 90238d9..efb3612 100644
      // Add a fake empty extension. See RFC 8701. This always matches
      // `ssl_add_clienthello_tlsext`, so compress it.
      uint16_t grease_ext = ssl_get_grease_value(hs, ssl_grease_extension1);
-@@ -4448,7 +5043,7 @@ static bool ssl_add_clienthello_tlsext_inner(SSL_HANDSHAKE *hs, CBB *out,
+@@ -4436,7 +5050,7 @@ static bool ssl_add_clienthello_tlsext_inner(SSL_HANDSHAKE *hs, CBB *out,
      }
    }
  
@@ -1198,7 +1236,15 @@ index 90238d9..efb3612 100644
      // Add a fake non-empty extension. See RFC 8701. This always matches
      // `ssl_add_clienthello_tlsext`, so compress it.
      uint16_t grease_ext = ssl_get_grease_value(hs, ssl_grease_extension2);
-@@ -4525,18 +5120,46 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
+@@ -4497,6 +5111,7 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
+     return ssl_add_clienthello_tlsext_inner(hs, out, out_encoded);
+   }
+ 
++  size_t msg_len = SSL3_HM_HEADER_LENGTH + CBB_len(out);
+   assert(out_encoded == nullptr);  // Only ClientHelloInner needs two outputs.
+   SSLImpl *const ssl = hs->ssl;
+   CBB extensions;
+@@ -4510,18 +5125,46 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
    // important to reset this value.
    hs->extensions.sent = 0;
  
@@ -1246,7 +1292,7 @@ index 90238d9..efb3612 100644
      const size_t len_before = CBB_len(&extensions);
      if (!kExtensions[i].add_clienthello(hs, &extensions, &extensions, type)) {
        OPENSSL_PUT_ERROR(SSL, SSL_R_ERROR_ADDING_EXTENSION);
-@@ -4553,7 +5176,20 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
+@@ -4538,7 +5181,20 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
      last_was_empty = (bytes_written == 4);
    }
  
@@ -1268,17 +1314,27 @@ index 90238d9..efb3612 100644
      // Add a fake non-empty extension. See RFC 8701.
      if (!add_padding_extension(
              &extensions, ssl_get_grease_value(hs, ssl_grease_extension2), 1)) {
-@@ -4566,8 +5202,19 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
-   // bugs. We also apply this padding to ClientHelloOuter, to keep the wire
-   // images aligned.
-   size_t psk_len = ext_pre_shared_key_clienthello_length(hs, type);
--  if (!SSL_is_dtls(ssl) && !SSL_is_quic(ssl) &&
+@@ -4547,13 +5203,61 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
+     last_was_empty = false;
+   }
+ 
+-  // The final extension must be non-empty. WebSphere Application Server 7.0 is
+-  // intolerant to the last extension being zero-length. See
+-  // https://crbug.com/363583.
+-  bool offering_psk = should_offer_psk(hs, type);
+-  if (!offering_psk && last_was_empty && !SSL_is_dtls(ssl) &&
+-      !SSL_is_quic(ssl) && !ssl->s3->used_hello_retry_request) {
+-    if (!add_padding_extension(&extensions, TLSEXT_TYPE_padding, 1)) {
++  // In cleartext ClientHellos, we add the padding extension to work around
++  // bugs. We also apply this padding to ClientHelloOuter, to keep the wire
++  // images aligned.
++  const size_t expected_psk_len = ext_pre_shared_key_clienthello_length(hs, type);
 +  const uint8_t padding =
 +      rama == nullptr ? RAMA_SSL_PADDING_NATIVE : rama->padding;
 +  if (padding == RAMA_SSL_PADDING_TO_LENGTH &&
-       !ssl->s3->used_hello_retry_request) {
++      !ssl->s3->used_hello_retry_request) {
 +    // Pad the whole handshake message, header included, to the target.
-+    msg_len += 2 /* length prefix */ + CBB_len(&extensions) + psk_len;
++    msg_len += 2 /* length prefix */ + CBB_len(&extensions) + expected_psk_len;
 +    if (msg_len + 4 <= rama->padding_length &&
 +        !add_padding_extension(&extensions, TLSEXT_TYPE_padding,
 +                               rama->padding_length - msg_len - 4)) {
@@ -1286,10 +1342,57 @@ index 90238d9..efb3612 100644
 +    }
 +  } else if (padding == RAMA_SSL_PADDING_NATIVE && !SSL_is_dtls(ssl) &&
 +             !SSL_is_quic(ssl) && !ssl->s3->used_hello_retry_request) {
-     msg_len += 2 /* length prefix */ + CBB_len(&extensions) + psk_len;
-     // The length of the padding extension, excluding the four-byte extension
-     // header.
-@@ -4627,16 +5274,40 @@ bool ssl_add_serverhello_tlsext(SSL_HANDSHAKE *hs, CBB *out) {
++    msg_len += 2 /* length prefix */ + CBB_len(&extensions) + expected_psk_len;
++    // The length of the padding extension, excluding the four-byte extension
++    // header.
++    size_t padding_len = 0;
++
++    // The final extension must be non-empty. WebSphere Application
++    // Server 7.0 is intolerant to the last extension being zero-length. See
++    // https://crbug.com/363583.
++    if (last_was_empty && expected_psk_len == 0) {
++      padding_len = 1;
++      // The addition of the padding extension may push us into the F5 bug.
++      msg_len += 4 + padding_len;
++    }
++
++    // Add padding to workaround bugs in F5 terminators. See RFC 7685.
++    //
++    // NB: because this code works out the length of all existing extensions
++    // it MUST always appear last (save for any PSK extension).
++    if (msg_len > 0xff && msg_len < 0x200) {
++      // If our calculations already included a padding extension, remove that
++      // factor because we're about to change its length.
++      if (padding_len != 0) {
++        msg_len -= 4 + padding_len;
++      }
++      padding_len = 0x200 - msg_len;
++      // Extensions take at least four bytes to encode. WebSphere Application
++      // Server 7.0 is intolerant to the last extension being zero-length, so
++      // always include at least one byte of data if including the extension.
++      // See https://crbug.com/363583.
++      if (padding_len >= 4 + 1) {
++        padding_len -= 4;
++      } else {
++        padding_len = 1;
++      }
++    }
++
++    if (padding_len != 0 &&
++        !add_padding_extension(&extensions, TLSEXT_TYPE_padding, padding_len)) {
+       return false;
+     }
+   }
+@@ -4564,7 +5268,7 @@ bool ssl_add_clienthello_tlsext(SSL_HANDSHAKE *hs, CBB *out, CBB *out_encoded,
+                                           type)) {
+     return false;
+   }
+-  assert(offering_psk == (psk_len != 0));
++  assert(expected_psk_len == psk_len);
+   return true;
+ }
+ 
+@@ -4575,16 +5279,40 @@ bool ssl_add_serverhello_tlsext(SSL_HANDSHAKE *hs, CBB *out) {
      goto err;
    }
  
@@ -1339,10 +1442,10 @@ index 90238d9..efb3612 100644
    }
  
 diff --git a/ssl/handoff.cc b/ssl/handoff.cc
-index c8d9897..618bc2d 100644
+index b455ef13c..1a2c1ae0a 100644
 --- a/ssl/handoff.cc
 +++ b/ssl/handoff.cc
-@@ -169,7 +169,9 @@ static bool apply_remote_features(SSLImpl *ssl, CBS *in) {
+@@ -124,7 +124,9 @@ static bool apply_remote_features(SSLImpl *ssl, CBS *in) {
      }
    }
    for (const SSL_CIPHER *unsupported_cipher : unsupported.get()) {
@@ -1354,10 +1457,10 @@ index c8d9897..618bc2d 100644
    if (sk_SSL_CIPHER_num(SSL_get_ciphers(ssl)) == 0) {
      return false;
 diff --git a/ssl/handshake.cc b/ssl/handshake.cc
-index 5103fe9..56ae1c5 100644
+index d2b22b542..5ba8f6f11 100644
 --- a/ssl/handshake.cc
 +++ b/ssl/handshake.cc
-@@ -343,20 +343,47 @@ enum ssl_verify_result_t ssl_verify_peer_cert(SSL_HANDSHAKE *hs) {
+@@ -342,20 +342,47 @@ enum ssl_verify_result_t ssl_verify_peer_cert(SSL_HANDSHAKE *hs) {
  // Verifies a stored certificate when resuming a session. A few things are
  // different from verify_peer_cert:
  // 1. We can't be renegotiating if we're resuming a session.
@@ -1383,7 +1486,7 @@ index 5103fe9..56ae1c5 100644
 +    // early-data verification still reference the caller's shared session.
 +    // Copy it before the X509 verifier writes verify_result.
 +    if (hs->new_session == nullptr) {
-+      UniquePtr<SSL_SESSION> session =
++      UniquePtr<SSLSession> session =
 +          SSL_SESSION_dup(ssl->session.get(), SSL_SESSION_DUP_ALL);
 +      if (!session) {
 +        return ssl_verify_invalid;
@@ -1391,7 +1494,7 @@ index 5103fe9..56ae1c5 100644
 +      session->not_resumable = ssl->session->not_resumable;
 +      // Early data has already captured the session in the offered PSKs.
 +      for (auto &psk : hs->pre_shared_keys) {
-+        auto *offered = std::get_if<UniquePtr<SSL_SESSION>>(&psk);
++        auto *offered = std::get_if<UniquePtr<SSLSession>>(&psk);
 +        if (offered != nullptr && offered->get() == ssl->session.get()) {
 +          *offered = UpRef(session);
 +        }
@@ -1401,7 +1504,7 @@ index 5103fe9..56ae1c5 100644
 +        hs->early_session = UpRef(ssl->session);
 +      }
 +    }
-+    SSL_SESSION *session = hs->new_session != nullptr
++    SSLSession *session = hs->new_session != nullptr
 +                               ? hs->new_session.get()
 +                               : ssl->session.get();
 +    ret = ssl->ctx->x509_method->session_verify_cert_chain(session, hs, &alert)
@@ -1411,10 +1514,10 @@ index 5103fe9..56ae1c5 100644
  
    if (ret == ssl_verify_invalid) {
 diff --git a/ssl/handshake_client.cc b/ssl/handshake_client.cc
-index a4a53cd..207a232 100644
+index 3d57f34da..d7e89cd88 100644
 --- a/ssl/handshake_client.cc
 +++ b/ssl/handshake_client.cc
-@@ -102,12 +102,51 @@ static bool ssl_write_client_cipher_list(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -94,12 +94,51 @@ static bool ssl_write_client_cipher_list(const SSL_HANDSHAKE *hs, CBB *out,
      return false;
    }
  
@@ -1465,10 +1568,10 @@ index a4a53cd..207a232 100644
 +    }
 +    return CBB_flush(out);
 +  }
-   // Add TLS 1.3 ciphers. Order ChaCha20-Poly1305 relative to AES-GCM based on
-   // hardware support.
+   // Add TLS 1.3 ciphers in configured preference order.
    if (hs->max_version >= TLS1_3_VERSION) {
-@@ -403,6 +442,8 @@ static enum ssl_hs_wait_t do_start_connect(SSL_HANDSHAKE *hs) {
+     for (const SSL_CIPHER *cipher : hs->config->tls13_cipher_list.ciphers()) {
+@@ -368,6 +407,8 @@ static enum ssl_hs_wait_t do_start_connect(SSL_HANDSHAKE *hs) {
          // support resumption with PAKEs. (Offering both together would need
          // more logic to conditionally send the key_share extension.)
          hs->pake_prover != nullptr ||
@@ -1477,7 +1580,7 @@ index a4a53cd..207a232 100644
          !ssl_session_is_time_valid(ssl, ssl->session.get()) ||
          SSL_is_quic(ssl) != int{ssl->session->is_quic} ||
          ssl->s3->initial_handshake_complete) {
-@@ -442,9 +483,11 @@ static enum ssl_hs_wait_t do_start_connect(SSL_HANDSHAKE *hs) {
+@@ -407,9 +448,11 @@ static enum ssl_hs_wait_t do_start_connect(SSL_HANDSHAKE *hs) {
    }
  
    ssl_setup_client_certificate_type(hs);
@@ -1491,28 +1594,32 @@ index a4a53cd..207a232 100644
        !ssl_add_client_hello(hs)) {
      return ssl_hs_error;
 diff --git a/ssl/internal.h b/ssl/internal.h
-index 96f6d3d..e005875 100644
+index bff133b11..7ae186b7a 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
-@@ -297,10 +297,14 @@ struct SSLCipherPreferenceList {
-             Span<const bool> in_group_flags);
-   bool Init(const SSLCipherPreferenceList &);
+@@ -306,7 +306,7 @@ class SSLCipherPreferenceList {
+   bool CopyFrom(const SSLCipherPreferenceList &);
  
+   // Removes `cipher` from the preference list.
 -  void Remove(const SSL_CIPHER *cipher);
 +  bool Remove(const SSL_CIPHER *cipher);
  
-   UniquePtr<STACK_OF(SSL_CIPHER)> ciphers;
-   bool *in_group_flags = nullptr;
-+
+   // Contains returns whether a cipher whose protocol ID is `cipher_id` appears
+   // in the list.
+@@ -335,6 +335,10 @@ class SSLCipherPreferenceList {
+   // in callers mutating the internal state in an inconsistent way.
+   STACK_OF(SSL_CIPHER) *ciphers() { return ciphers_.get(); }
+ 
 +  // If non-empty, this is the exact cipher suite vector to send in the
 +  // ClientHello. It may contain unsupported values and duplicates.
 +  Array<uint16_t> rama_raw_cipher_list;
- };
- 
- // AllCiphers returns an array of all supported ciphers, sorted by id.
-@@ -331,9 +335,17 @@ bool ssl_create_cipher_list(UniquePtr<SSLCipherPreferenceList> *out_cipher_list,
-                             const bool has_aes_hw, const char *rule_str,
-                             bool strict);
++
+  private:
+   // SSL_CIPHERs are maintained in a stack so they are easily accessible in the
+   // form required for `SSL{_CTX}_get_ciphers`.
+@@ -378,9 +382,17 @@ bool ssl_create_cipher_list(UniquePtr<SSLCipherPreferenceList> *out_cipher_list,
+ bool ssl_create_default_tls13_cipher_list(
+     SSLCipherPreferenceList *out_cipher_list);
  
 -// ssl_cipher_auth_mask_for_key returns the mask of cipher `algorithm_auth`
 -// values suitable for use with `key` in TLS 1.2 and below. `sign_ok` indicates
@@ -1531,9 +1638,9 @@ index 96f6d3d..e005875 100644
  uint32_t ssl_cipher_auth_mask_for_key(const EVP_PKEY *key, bool sign_ok);
  
  // ssl_cipher_uses_certificate_auth returns whether `cipher` authenticates the
-@@ -2234,6 +2246,14 @@ bool tls13_process_new_session_ticket(SSLImpl *ssl, const SSLMessage &msg);
- UniquePtr<SSL_SESSION> tls13_create_session_with_ticket(SSLImpl *ssl,
-                                                         CBS *body);
+@@ -2205,6 +2217,14 @@ bool tls13_add_finished(SSL_HANDSHAKE *hs);
+ bool tls13_process_new_session_ticket(SSLImpl *ssl, const SSLMessage &msg);
+ UniquePtr<SSLSession> tls13_create_session_with_ticket(SSLImpl *ssl, CBS *body);
  
 +// rama_ssl_setup_extension_order uses the extension order as
 +// defined by the provided extension order, or falls back
@@ -1546,7 +1653,7 @@ index 96f6d3d..e005875 100644
  // ssl_setup_extension_permutation computes a ClientHello extension permutation
  // for `hs`, if applicable. It returns true on success and false on error.
  bool ssl_setup_extension_permutation(SSL_HANDSHAKE *hs);
-@@ -3397,6 +3417,139 @@ struct ALPSConfig {
+@@ -3396,6 +3416,139 @@ struct ALPSConfig {
  //
  // See SSL_shed_handshake_config() for more about the conditions under which
  // configuration can be shed.
@@ -1686,7 +1793,7 @@ index 96f6d3d..e005875 100644
  struct SSL_CONFIG {
    static constexpr bool kAllowUniquePtr = true;
  
-@@ -3596,6 +3749,16 @@ struct SSL_CONFIG {
+@@ -3583,6 +3736,16 @@ struct SSL_CONFIG {
    // server_padding_enabled is true iff the server is willing to send additional
    // padding to clients that request it through the server padding extension.
    bool server_padding_enabled : 1;
@@ -1703,7 +1810,12 @@ index 96f6d3d..e005875 100644
  };
  
  // From RFC 8446, used in determining PSK modes.
-@@ -4232,6 +4395,12 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
+@@ -4188,10 +4351,17 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
+ 
+   // grease_enabled is whether GREASE (RFC 8701) is enabled.
+   bool grease_enabled : 1;
++  bool grease_sigalgs_enabled : 1;
+ 
    // permute_extensions is whether to permute extensions when sending messages.
    bool permute_extensions : 1;
  
@@ -1717,31 +1829,38 @@ index 96f6d3d..e005875 100644
    // protocols from the peer.
    bool allow_unknown_alpn_protos : 1;
 diff --git a/ssl/ssl_cipher.cc b/ssl/ssl_cipher.cc
-index 7799d79..c32d06b 100644
+index 973a7bbae..024262a2b 100644
 --- a/ssl/ssl_cipher.cc
 +++ b/ssl/ssl_cipher.cc
-@@ -622,10 +622,15 @@ bool SSLCipherPreferenceList::Init(UniquePtr<STACK_OF(SSL_CIPHER)> ciphers_arg,
-   ciphers = std::move(ciphers_arg);
-   size_t unused_len;
-   copy.Release(&in_group_flags, &unused_len);
+@@ -642,6 +642,7 @@ bool SSLCipherPreferenceList::Init(UniquePtr<STACK_OF(SSL_CIPHER)> ciphers,
+ 
+   ciphers_ = std::move(ciphers);
+   in_group_flags_ = std::move(in_group_flags);
 +  rama_raw_cipher_list.Reset();
    return true;
  }
  
- bool SSLCipherPreferenceList::Init(const SSLCipherPreferenceList &other) {
+@@ -678,9 +679,14 @@ bool SSLCipherPreferenceList::Init(Span<const uint16_t> cipher_ids,
+ void SSLCipherPreferenceList::Reset() {
+   sk_SSL_CIPHER_zero(ciphers_.get());
+   in_group_flags_.Reset();
++  rama_raw_cipher_list.Reset();
+ }
+ 
+ bool SSLCipherPreferenceList::CopyFrom(const SSLCipherPreferenceList &other) {
 +  Array<uint16_t> raw_cipher_list;
 +  if (!raw_cipher_list.CopyFrom(other.rama_raw_cipher_list)) {
 +    return false;
 +  }
-   size_t size = sk_SSL_CIPHER_num(other.ciphers.get());
-   Span<const bool> other_flags(other.in_group_flags, size);
    UniquePtr<STACK_OF(SSL_CIPHER)> other_ciphers(
-@@ -633,13 +638,46 @@ bool SSLCipherPreferenceList::Init(const SSLCipherPreferenceList &other) {
+       sk_SSL_CIPHER_dup(other.ciphers()));
    if (!other_ciphers) {
+@@ -690,13 +696,46 @@ bool SSLCipherPreferenceList::CopyFrom(const SSLCipherPreferenceList &other) {
+   if (!other_flags.CopyFrom(other.in_group_flags())) {
      return false;
    }
--  return Init(std::move(other_ciphers), other_flags);
-+  if (!Init(std::move(other_ciphers), other_flags)) {
+-  return Init(std::move(other_ciphers), std::move(other_flags));
++  if (!Init(std::move(other_ciphers), std::move(other_flags))) {
 +    return false;
 +  }
 +  rama_raw_cipher_list = std::move(raw_cipher_list);
@@ -1751,7 +1870,7 @@ index 7799d79..c32d06b 100644
 -void SSLCipherPreferenceList::Remove(const SSL_CIPHER *cipher) {
 +bool SSLCipherPreferenceList::Remove(const SSL_CIPHER *cipher) {
    size_t index;
-   if (!sk_SSL_CIPHER_find(ciphers.get(), &index, cipher)) {
+   if (!sk_SSL_CIPHER_find(ciphers_.get(), &index, cipher)) {
 -    return;
 +    return true;
 +  }
@@ -1784,19 +1903,19 @@ index 7799d79..c32d06b 100644
 +      }
 +    }
    }
-   if (!in_group_flags[index] /* last element of group */ && index > 0) {
-     in_group_flags[index - 1] = false;
-@@ -648,6 +686,8 @@ void SSLCipherPreferenceList::Remove(const SSL_CIPHER *cipher) {
-     in_group_flags[i] = in_group_flags[i + 1];
+   if (!in_group_flags_[index] /* last element of group */ && index > 0) {
+     in_group_flags_[index - 1] = false;
+@@ -706,6 +745,8 @@ void SSLCipherPreferenceList::Remove(const SSL_CIPHER *cipher) {
    }
-   sk_SSL_CIPHER_delete(ciphers.get(), index);
+   sk_SSL_CIPHER_delete(ciphers_.get(), index);
+   in_group_flags_.Shrink(size());
 +  rama_raw_cipher_list = std::move(raw_cipher_list);
 +  return true;
  }
  
- bool ssl_cipher_is_deprecated(const SSL_CIPHER *cipher) {
-@@ -1148,6 +1188,55 @@ bool ssl_create_cipher_list(UniquePtr<SSLCipherPreferenceList> *out_cipher_list,
-   return true;
+ bool SSLCipherPreferenceList::Contains(uint16_t cipher_id) const {
+@@ -1321,6 +1362,56 @@ bool ssl_create_default_tls13_cipher_list(
+   return out_cipher_list->Init(ciphers, in_group_flags);
  }
  
 +bool rama_ssl_create_raw_cipher_list(
@@ -1835,10 +1954,11 @@ index 7799d79..c32d06b 100644
 +
 +  UniquePtr<SSLCipherPreferenceList> pref_list =
 +      MakeUnique<SSLCipherPreferenceList>();
++  in_group_flags.Shrink(num_in_group_flags);
 +  if (!pref_list ||
 +      !pref_list->Init(
 +          std::move(cipherstack),
-+          MakeConstSpan(in_group_flags).subspan(0, num_in_group_flags)) ||
++          std::move(in_group_flags)) ||
 +      !pref_list->rama_raw_cipher_list.CopyFrom(
 +          Span(cipher_values, static_cast<size_t>(num)))) {
 +    return false;
@@ -1852,11 +1972,11 @@ index 7799d79..c32d06b 100644
    switch (EVP_PKEY_id(key)) {
      case EVP_PKEY_RSA:
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index a0c746b..972e875 100644
+index f28a49b73..37229d0d6 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
-@@ -364,6 +364,12 @@ void SSL_set_aes_hw_override_for_testing(SSL *ssl, bool override_value) {
-   ssl_impl->config->aes_hw_override_value = override_value;
+@@ -339,6 +339,12 @@ bool SSL_get_traffic_secrets(const SSL *ssl,
+   return true;
  }
  
 +const SSLCipherPreferenceList *ssl_get_cipher_preferences(const SSLImpl *ssl) {
@@ -1868,7 +1988,15 @@ index a0c746b..972e875 100644
  BSSL_NAMESPACE_END
  
  using namespace bssl;
-@@ -1937,6 +1943,16 @@ static void clear_key_shares_if_invalid(SSL_CONFIG *config) {
+@@ -369,6 +375,7 @@ bssl::SSLContext::SSLContext(const SSL_METHOD *ssl_method)
+       signed_cert_timestamps_enabled(false),
+       channel_id_enabled(false),
+       grease_enabled(false),
++      grease_sigalgs_enabled(false),
+       permute_extensions(false),
+       allow_unknown_alpn_protos(false),
+       false_start_allowed_without_alpn(false),
+@@ -1912,6 +1919,16 @@ static void clear_key_shares_if_invalid(SSL_CONFIG *config) {
    }
  }
  
@@ -1885,7 +2013,7 @@ index a0c746b..972e875 100644
  static bool check_group_flags(Span<const uint32_t> flags) {
    if (flags.empty()) {
      return true;
-@@ -1998,7 +2014,7 @@ int SSL_set1_group_ids_with_flags(SSL *ssl, const uint16_t *group_ids,
+@@ -1973,7 +1990,7 @@ int SSL_set1_group_ids_with_flags(SSL *ssl, const uint16_t *group_ids,
    if (set_group_ids_and_flags(group_ids, flags, num_group_ids,
                                &ssl_impl->config->supported_group_list,
                                &ssl_impl->config->supported_group_list_flags)) {
@@ -1894,7 +2022,7 @@ index a0c746b..972e875 100644
      return 1;
    }
    return 0;
-@@ -2045,7 +2061,7 @@ int SSL_set1_groups(SSL *ssl, const int *groups, size_t num_groups) {
+@@ -2090,7 +2107,7 @@ int SSL_set1_groups(SSL *ssl, const int *groups, size_t num_groups) {
                              Span(groups, num_groups)) &&
        ssl_impl->config->supported_group_list_flags.Init(
            ssl_impl->config->supported_group_list.size())) {
@@ -1903,7 +2031,7 @@ index a0c746b..972e875 100644
      return 1;
    }
    return 0;
-@@ -2106,7 +2122,7 @@ int SSL_set1_groups_list(SSL *ssl, const char *groups) {
+@@ -2151,7 +2168,7 @@ int SSL_set1_groups_list(SSL *ssl, const char *groups) {
    if (ssl_str_to_group_ids(&ssl_impl->config->supported_group_list, groups) &&
        ssl_impl->config->supported_group_list_flags.Init(
            ssl_impl->config->supported_group_list.size())) {
@@ -1912,19 +2040,7 @@ index a0c746b..972e875 100644
      return 1;
    }
    return 0;
-@@ -2184,9 +2200,8 @@ STACK_OF(SSL_CIPHER) *SSL_get_ciphers(const SSL *ssl) {
-     return nullptr;
-   }
- 
--  return ssl_impl->config->cipher_list
--             ? ssl_impl->config->cipher_list->ciphers.get()
--             : ssl_impl->ctx->cipher_list->ciphers.get();
-+  const SSLCipherPreferenceList *preferences = ssl_get_cipher_preferences(ssl_impl);
-+  return preferences->ciphers.get();
- }
- 
- const char *SSL_get_cipher_list(const SSL *ssl, int n) {
-@@ -2216,6 +2231,124 @@ int SSL_CTX_set_cipher_list(SSL_CTX *ctx, const char *str) {
+@@ -2259,6 +2276,124 @@ int SSL_CTX_set_cipher_list(SSL_CTX *ctx, const char *str) {
                                  false /* not strict */);
  }
  
@@ -2048,8 +2164,8 @@ index a0c746b..972e875 100644
 +
  int SSL_CTX_set_strict_cipher_list(SSL_CTX *ctx, const char *str) {
    auto *ctx_impl = FromOpaque(ctx);
-   const bool has_aes_hw = ctx_impl->aes_hw_override
-@@ -2541,6 +2674,45 @@ void SSL_set_alps_use_new_codepoint(SSL *ssl, int use_new) {
+   return ssl_create_cipher_list(&ctx_impl->cipher_list, str, true /* strict */);
+@@ -2574,6 +2709,45 @@ void SSL_set_alps_use_new_codepoint(SSL *ssl, int use_new) {
    ssl_impl->config->alps_use_new_codepoint = !!use_new;
  }
  
@@ -2095,7 +2211,15 @@ index a0c746b..972e875 100644
  int SSL_CTX_add_cert_compression_alg(SSL_CTX *ctx, uint16_t alg_id,
                                       ssl_cert_compression_func_t compress,
                                       ssl_cert_decompression_func_t decompress) {
-@@ -3284,6 +3456,254 @@ void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled) {
+@@ -3309,10 +3483,262 @@ void SSL_CTX_set_grease_enabled(SSL_CTX *ctx, int enabled) {
+   FromOpaque(ctx)->grease_enabled = !!enabled;
+ }
+ 
++void SSL_CTX_set_grease_sigalgs_enabled(SSL_CTX *ctx, int enabled) {
++  FromOpaque(ctx)->grease_sigalgs_enabled = !!enabled;
++}
++
+ void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled) {
    FromOpaque(ctx)->permute_extensions = !!enabled;
  }
  
@@ -2351,10 +2475,10 @@ index a0c746b..972e875 100644
    auto *ssl_impl = FromOpaque(ssl);
    if (!ssl_impl->config) {
 diff --git a/ssl/ssl_test.cc b/ssl/ssl_test.cc
-index fc185ec..f514ed3 100644
+index ecff1a0ea..d3530fbcf 100644
 --- a/ssl/ssl_test.cc
 +++ b/ssl/ssl_test.cc
-@@ -1662,6 +1662,150 @@ static bool GetClientHello(SSL *ssl, std::vector<uint8_t> *out) {
+@@ -1660,6 +1660,146 @@ static bool GetClientHello(SSL *ssl, std::vector<uint8_t> *out) {
    return true;
  }
  
@@ -2414,60 +2538,56 @@ index fc185ec..f514ed3 100644
 +TEST(SSLTest, RamaECHGreaseShapeHardwareIndependent) {
 +  UniquePtr<SSL_CTX> ctx(SSL_CTX_new(TLS_method()));
 +  ASSERT_TRUE(ctx);
-+  for (bool aes_hw : {false, true}) {
-+    for (uint16_t aead : {1, 2, 3}) {
-+      for (size_t length : {size_t{16}, size_t{144}, size_t{208}}) {
-+        UniquePtr<SSL> ssl(SSL_new(ctx.get()));
-+        ASSERT_TRUE(ssl);
-+        SSL_set_connect_state(ssl.get());
-+        SSL_set_enable_ech_grease(ssl.get(), 1);
-+        SSL_set_aes_hw_override_for_testing(ssl.get(), aes_hw);
-+        RAMA_SSL_CLIENT_HELLO_SHAPE shape = {};
-+        shape.ech_grease_kdf_id = 1;
-+        shape.ech_grease_aead_id = aead;
-+        shape.ech_grease_payload_len = length;
-+        ASSERT_TRUE(RAMA_SSL_set_client_hello_shape(ssl.get(), &shape));
-+        std::vector<uint8_t> hello;
-+        ASSERT_TRUE(GetClientHello(ssl.get(), &hello));
-+        SSL_CLIENT_HELLO parsed;
-+        auto body =
-+            Span(hello).subspan(SSL3_RT_HEADER_LENGTH + SSL3_HM_HEADER_LENGTH);
-+        ASSERT_TRUE(SSL_parse_client_hello(ssl.get(), &parsed, body.data(),
-+                                           body.size()));
-+        const uint8_t *ext;
-+        size_t ext_len;
-+        ASSERT_TRUE(SSL_early_callback_ctx_extension_get(
-+            &parsed, TLSEXT_TYPE_encrypted_client_hello, &ext, &ext_len));
-+        CBS cbs, enc, payload;
-+        CBS_init(&cbs, ext, ext_len);
-+        uint8_t type, config_id;
-+        uint16_t kdf_id, aead_id;
-+        ASSERT_TRUE(CBS_get_u8(&cbs, &type));
-+        ASSERT_TRUE(CBS_get_u16(&cbs, &kdf_id));
-+        ASSERT_TRUE(CBS_get_u16(&cbs, &aead_id));
-+        ASSERT_TRUE(CBS_get_u8(&cbs, &config_id));
-+        ASSERT_TRUE(CBS_get_u16_length_prefixed(&cbs, &enc));
-+        ASSERT_TRUE(CBS_get_u16_length_prefixed(&cbs, &payload));
-+        EXPECT_EQ(type, 0);
-+        EXPECT_EQ(kdf_id, 1);
-+        EXPECT_EQ(aead_id, aead);
-+        EXPECT_EQ(CBS_len(&enc), 32u);
-+        EXPECT_EQ(CBS_len(&payload), length);
-+        EXPECT_EQ(CBS_len(&cbs), 0u);
-+        EXPECT_FALSE(RAMA_SSL_set_client_hello_shape(ssl.get(), &shape));
-+        ERR_clear_error();
-+      }
++  for (uint16_t aead : {1, 2, 3}) {
++    for (size_t length : {size_t{16}, size_t{144}, size_t{208}}) {
++      UniquePtr<SSL> ssl(SSL_new(ctx.get()));
++      ASSERT_TRUE(ssl);
++      SSL_set_connect_state(ssl.get());
++      SSL_set_enable_ech_grease(ssl.get(), 1);
++      RAMA_SSL_CLIENT_HELLO_SHAPE shape = {};
++      shape.ech_grease_kdf_id = 1;
++      shape.ech_grease_aead_id = aead;
++      shape.ech_grease_payload_len = length;
++      ASSERT_TRUE(RAMA_SSL_set_client_hello_shape(ssl.get(), &shape));
++      std::vector<uint8_t> hello;
++      ASSERT_TRUE(GetClientHello(ssl.get(), &hello));
++      SSL_CLIENT_HELLO parsed;
++      auto body =
++          Span(hello).subspan(SSL3_RT_HEADER_LENGTH + SSL3_HM_HEADER_LENGTH);
++      ASSERT_TRUE(SSL_parse_client_hello(ssl.get(), &parsed, body.data(),
++                                         body.size()));
++      const uint8_t *ext;
++      size_t ext_len;
++      ASSERT_TRUE(SSL_early_callback_ctx_extension_get(
++          &parsed, TLSEXT_TYPE_encrypted_client_hello, &ext, &ext_len));
++      CBS cbs, enc, payload;
++      CBS_init(&cbs, ext, ext_len);
++      uint8_t type, config_id;
++      uint16_t kdf_id, aead_id;
++      ASSERT_TRUE(CBS_get_u8(&cbs, &type));
++      ASSERT_TRUE(CBS_get_u16(&cbs, &kdf_id));
++      ASSERT_TRUE(CBS_get_u16(&cbs, &aead_id));
++      ASSERT_TRUE(CBS_get_u8(&cbs, &config_id));
++      ASSERT_TRUE(CBS_get_u16_length_prefixed(&cbs, &enc));
++      ASSERT_TRUE(CBS_get_u16_length_prefixed(&cbs, &payload));
++      EXPECT_EQ(type, 0);
++      EXPECT_EQ(kdf_id, 1);
++      EXPECT_EQ(aead_id, aead);
++      EXPECT_EQ(CBS_len(&enc), 32u);
++      EXPECT_EQ(CBS_len(&payload), length);
++      EXPECT_EQ(CBS_len(&cbs), 0u);
++      EXPECT_FALSE(RAMA_SSL_set_client_hello_shape(ssl.get(), &shape));
++      ERR_clear_error();
 +    }
-+    // With no override, the hardware-dependent default is unchanged.
-+    UniquePtr<SSL> ssl(SSL_new(ctx.get()));
-+    ASSERT_TRUE(ssl);
-+    SSL_set_enable_ech_grease(ssl.get(), 1);
-+    SSL_set_aes_hw_override_for_testing(ssl.get(), aes_hw);
-+    std::vector<uint8_t> hello;
-+    ASSERT_TRUE(GetClientHello(ssl.get(), &hello));
-+    const auto &outer = FromOpaque(ssl.get())->s3->hs->ech_client_outer;
-+    EXPECT_EQ(outer[3], aes_hw ? 1 : 3);
 +  }
++  // With no override, the hardware-dependent default is unchanged.
++  UniquePtr<SSL> ssl(SSL_new(ctx.get()));
++  ASSERT_TRUE(ssl);
++  SSL_set_enable_ech_grease(ssl.get(), 1);
++  std::vector<uint8_t> hello;
++  ASSERT_TRUE(GetClientHello(ssl.get(), &hello));
++  const auto &outer = FromOpaque(ssl.get())->s3->hs->ech_client_outer;
++  EXPECT_EQ(outer[3], EVP_has_aes_hardware() ? 1 : 3);
 +}
 +
 +TEST(SSLTest, RamaECHGreaseShapeFreshConfigID) {
@@ -2502,11 +2622,11 @@ index fc185ec..f514ed3 100644
 +  EXPECT_TRUE(different_id);
 +}
 +
- // GetClientHelloLen creates a client SSL connection with the specified version
- // and ticket length. It returns the length of the ClientHello, not including
- // the record header, on success and zero on error.
+ static bssl::UniquePtr<X509> CertFromPEM(const char *pem) {
+   bssl::UniquePtr<BIO> bio(BIO_new_mem_buf(pem, strlen(pem)));
+   if (!bio) {
 diff --git a/ssl/tls13_both.cc b/ssl/tls13_both.cc
-index 68c5ea2..1e2d7e9 100644
+index 68c5ea284..1e2d7e9dc 100644
 --- a/ssl/tls13_both.cc
 +++ b/ssl/tls13_both.cc
 @@ -17,6 +17,7 @@
@@ -2538,18 +2658,13 @@ index 68c5ea2..1e2d7e9 100644
      for (const auto &alg : ssl->ctx->cert_compression_algs) {
        if (alg.alg_id == alg_id) {
 diff --git a/ssl/tls13_client.cc b/ssl/tls13_client.cc
-index f134ebb..403c696 100644
+index f6945ab0f..92197f772 100644
 --- a/ssl/tls13_client.cc
 +++ b/ssl/tls13_client.cc
-@@ -204,11 +204,19 @@ static enum ssl_hs_wait_t do_read_hello_retry_request(SSL_HANDSHAKE *hs) {
-     return ssl_hs_error;
+@@ -205,8 +205,17 @@ static enum ssl_hs_wait_t do_read_hello_retry_request(SSL_HANDSHAKE *hs) {
    }
  
--  // The cipher suite must be one we offered. We currently offer all supported
--  // TLS 1.3 ciphers unless policy controls limited it. So we check the version
--  // and that it's ok per policy.
-+  // The cipher suite must be one we offered. Standard cipher preferences offer
-+  // every TLS 1.3 cipher allowed by policy, while raw preferences may not.
+   // The cipher suite must be one we offered, and supported for the version.
 +  bool cipher_was_offered = true;
 +  const SSLCipherPreferenceList *preferences = ssl_get_cipher_preferences(ssl);
 +  if (!preferences->rama_raw_cipher_list.empty()) {
@@ -2564,12 +2679,12 @@ index f134ebb..403c696 100644
 +  if (cipher == nullptr || !cipher_was_offered ||
        SSL_CIPHER_get_min_version(cipher) > ssl_protocol_version(ssl) ||
        SSL_CIPHER_get_max_version(cipher) < ssl_protocol_version(ssl) ||
-       !ssl_tls13_cipher_meets_policy(SSL_CIPHER_get_protocol_id(cipher),
+       !ssl->config->tls13_cipher_list.Contains(server_hello.cipher_suite)) {
 diff --git a/ssl/tls13_server.cc b/ssl/tls13_server.cc
-index 94de72d..2094980 100644
+index 8aaea2259..d22b77b8b 100644
 --- a/ssl/tls13_server.cc
 +++ b/ssl/tls13_server.cc
-@@ -136,6 +136,38 @@ static int ssl_ext_supported_versions_add_serverhello(SSL_HANDSHAKE *hs,
+@@ -156,6 +156,38 @@ static int ssl_ext_supported_versions_add_serverhello(SSL_HANDSHAKE *hs,
    return 1;
  }
  
@@ -2605,36 +2720,10 @@ index 94de72d..2094980 100644
 +  return true;
 +}
 +
- static const SSL_CIPHER *choose_tls13_cipher(
-     const SSLImpl *ssl, const SSL_CLIENT_HELLO *client_hello) {
-   CBS cipher_suites;
-@@ -144,6 +176,25 @@ static const SSL_CIPHER *choose_tls13_cipher(
- 
-   const uint16_t version = ssl_protocol_version(ssl);
- 
-+  // A per-connection preference wins when the client offered it.
-+  const RamaConnectionConfig *rama = ssl->config->rama.get();
-+  if (rama != nullptr) {
-+    for (uint16_t preferred : rama->tls13_server_ciphers) {
-+      CBS offered = cipher_suites;
-+      uint16_t cipher_suite;
-+      while (CBS_get_u16(&offered, &cipher_suite)) {
-+        if (cipher_suite == preferred &&
-+            ssl_tls13_cipher_meets_policy(cipher_suite,
-+                                          ssl->config->compliance_policy)) {
-+          return SSL_get_cipher_by_value(cipher_suite);
-+        }
-+      }
-+    }
-+    if (rama->tls13_server_ciphers_strict) {
-+      return nullptr;
-+    }
-+  }
-+
-   return ssl_choose_tls13_cipher(cipher_suites,
-                                  ssl->config->aes_hw_override
-                                      ? ssl->config->aes_hw_override_value
-@@ -170,9 +221,13 @@ static bool add_new_session_tickets(SSL_HANDSHAKE *hs, bool *out_sent_tickets) {
+ static bool add_new_session_tickets(SSL_HANDSHAKE *hs, bool *out_sent_tickets) {
+   SSLImpl *const ssl = hs->ssl;
+   if (  // If the client doesn't accept resumption with PSK_DHE_KE, don't send a
+@@ -175,9 +207,13 @@ static bool add_new_session_tickets(SSL_HANDSHAKE *hs, bool *out_sent_tickets) {
    // issuance.
    ssl_session_rebase_time(ssl, hs->new_session.get());
  
@@ -2647,10 +2736,45 @@ index 94de72d..2094980 100644
    bool sent_tickets = false;
 -  for (size_t i = 0; i < ssl->session_ctx->num_tickets; i++) {
 +  for (size_t i = 0; i < num_tickets; i++) {
-     UniquePtr<SSL_SESSION> session(
+     UniquePtr<SSLSession> session(
          SSL_SESSION_dup(hs->new_session.get(), SSL_SESSION_INCLUDE_NONAUTH));
      if (!session) {
-@@ -1029,10 +1084,7 @@ static enum ssl_hs_wait_t do_send_server_hello(SSL_HANDSHAKE *hs) {
+@@ -399,9 +435,31 @@ static enum ssl_hs_wait_t do_select_parameters(SSL_HANDSHAKE *hs) {
+   CBS client_cipher_list;
+   CBS_init(&client_cipher_list, client_hello.cipher_suites,
+            client_hello.cipher_suites_len);
+-  hs->new_cipher = ssl->config->tls13_cipher_list.ChooseCipher(
+-      &client_cipher_list, /*prioritize_client_pref=*/false,
+-      ssl_protocol_version(ssl), SSL_kGENERIC, SSL_aGENERIC);
++  const RamaConnectionConfig *rama = hs->config->rama.get();
++  if (rama != nullptr) {
++    for (uint16_t preferred : rama->tls13_server_ciphers) {
++      if (!ssl->config->tls13_cipher_list.Contains(preferred)) {
++        continue;
++      }
++      CBS offered = client_cipher_list;
++      uint16_t cipher;
++      while (CBS_get_u16(&offered, &cipher)) {
++        if (cipher == preferred) {
++          hs->new_cipher = SSL_get_cipher_by_value(cipher);
++          break;
++        }
++      }
++      if (hs->new_cipher != nullptr) {
++        break;
++      }
++    }
++  }
++  if (hs->new_cipher == nullptr &&
++      (rama == nullptr || !rama->tls13_server_ciphers_strict)) {
++    hs->new_cipher = ssl->config->tls13_cipher_list.ChooseCipher(
++        &client_cipher_list, /*prioritize_client_pref=*/false,
++        ssl_protocol_version(ssl), SSL_kGENERIC, SSL_aGENERIC);
++  }
+   if (hs->new_cipher == nullptr) {
+     OPENSSL_PUT_ERROR(SSL, SSL_R_NO_SHARED_CIPHER);
+     ssl_send_alert(ssl, SSL3_AL_FATAL, SSL_AD_HANDSHAKE_FAILURE);
+@@ -1039,10 +1097,7 @@ static enum ssl_hs_wait_t do_send_server_hello(SSL_HANDSHAKE *hs) {
        !CBB_add_u16(&body, SSL_CIPHER_get_protocol_id(hs->new_cipher)) ||
        !CBB_add_u8(&body, 0) ||
        !CBB_add_u16_length_prefixed(&body, &extensions) ||

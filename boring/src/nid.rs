@@ -1064,6 +1064,68 @@ mod test {
     use super::Nid;
 
     #[test]
+    fn fork_group_nids_and_upstream_objects_have_distinct_stable_mappings() {
+        use crate::{asn1::Asn1Object, ffi};
+        for (value, expected, name) in [
+            (ffi::NID_X25519Kyber512Draft00, 971, "X25519Kyber512Draft00"),
+            (ffi::NID_P256Kyber768Draft00, 973, "P256Kyber768Draft00"),
+            (
+                ffi::NID_X25519Kyber768Draft00Old,
+                974,
+                "X25519Kyber768Draft00Old",
+            ),
+            (ffi::NID_ffdhe2048, 975, "ffdhe2048"),
+            (ffi::NID_ffdhe3072, 976, "ffdhe3072"),
+        ] {
+            assert_eq!(value, expected);
+            assert_eq!(Nid::from_raw(value).short_name().unwrap(), name);
+        }
+        for (value, expected, name, oid) in [
+            (
+                ffi::NID_rdna_trustAnchorID,
+                977,
+                "rdna-trustAnchorID",
+                "1.3.6.1.5.5.7.25.3",
+            ),
+            (
+                ffi::NID_pe_mtcCertificationAuthority_SHA256,
+                978,
+                "pe-mtcCertificationAuthority-SHA256",
+                "1.3.6.1.5.5.7.1.38",
+            ),
+            (
+                ffi::NID_SLH_DSA_SHA2_128s,
+                979,
+                "id-slh-dsa-sha2-128s",
+                "2.16.840.1.101.3.4.3.20",
+            ),
+            (
+                ffi::NID_SLH_DSA_SHAKE_256f,
+                980,
+                "id-slh-dsa-shake-256f",
+                "2.16.840.1.101.3.4.3.31",
+            ),
+            (
+                ffi::NID_SLH_DSA_SHA2_128s_WITH_SHA256,
+                981,
+                "id-hash-slh-dsa-sha2-128s-with-sha256",
+                "2.16.840.1.101.3.4.3.35",
+            ),
+            (
+                ffi::NID_alg_mtcProof,
+                982,
+                "alg-mtcProof",
+                "1.3.6.1.5.5.7.6.67",
+            ),
+        ] {
+            assert_eq!(value, expected);
+            let nid = Nid::from_raw(value);
+            assert_eq!(nid.short_name().unwrap(), name);
+            assert_eq!(Asn1Object::from_str(oid).unwrap().nid(), nid);
+        }
+    }
+
+    #[test]
     fn signature_digest() {
         let algs = Nid::SHA256WITHRSAENCRYPTION.signature_algorithms().unwrap();
         assert_eq!(algs.digest, Nid::SHA256);

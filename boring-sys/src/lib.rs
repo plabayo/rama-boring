@@ -36,6 +36,12 @@ pub use generated::{BIO_new, OPENSSL_free, SSL_ERROR_NONE}; // if these are miss
 // NOTE: cloudflare has MLKEM768 as well, check if we need this later
 
 pub use generated::*;
+// API 45 inlines the short C names. Keep the Rust one-shot functions
+// addressable through the fork's exported wrappers.
+pub use generated::{
+    RAMA_SHA1 as SHA1, RAMA_SHA224 as SHA224, RAMA_SHA256 as SHA256, RAMA_SHA384 as SHA384,
+    RAMA_SHA512 as SHA512, RAMA_SHA512_256 as SHA512_256,
+};
 
 #[cfg(target_pointer_width = "64")]
 pub type BN_ULONG = u64;

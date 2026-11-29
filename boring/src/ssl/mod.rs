@@ -189,7 +189,10 @@ bitflags! {
 
         /// Use the server's preferences rather than the client's when selecting a cipher.
         ///
-        /// This has no effect on the client side.
+        /// This applies to pre-TLS 1.3 cipher suites. Group negotiation uses the
+        /// server's order by default. To honor the client's group order, pass a
+        /// single tier to [`SslContextBuilder::set_curve_preferences`] or
+        /// [`SslRef::set_curve_preferences`].
         const CIPHER_SERVER_PREFERENCE = ffi::SSL_OP_CIPHER_SERVER_PREFERENCE as _;
 
         /// Disables version rollback attach detection.
@@ -872,6 +875,27 @@ impl SslCurve {
     fn group_id(self) -> u16 {
         self.0 as u16
     }
+}
+
+/// # Safety-usable invariant
+///
+/// The returned ID and flag vectors have equal lengths. The nested loop pushes
+/// one ID and one flag in the same iteration, with no other pushes or removals.
+/// A panic during allocation cannot return a partially populated pair.
+fn curve_preference_lists(tiers: &[&[SslCurve]]) -> (Vec<u16>, Vec<u32>) {
+    let mut ids = Vec::new();
+    let mut flags = Vec::new();
+    for tier in tiers {
+        for (index, curve) in tier.iter().enumerate() {
+            ids.push(curve.group_id());
+            flags.push(if index + 1 < tier.len() {
+                ffi::SSL_GROUP_FLAG_EQUAL_PREFERENCE_WITH_NEXT as u32
+            } else {
+                0
+            });
+        }
+    }
+    (ids, flags)
 }
 
 /// A compliance policy.
@@ -2272,6 +2296,31 @@ impl SslContextBuilder {
         }
     }
 
+    /// Sets groups in server preference tiers, from most to least preferred.
+    /// Within a tier, the server honors the client's preference order. To use
+    /// the client's order for every supported group, place them in one tier.
+    /// On a client, the concatenated tiers specify the order advertised.
+    /// Empty tiers are ignored. An empty group list restores native defaults.
+    #[corresponds(SSL_CTX_set1_group_ids_with_flags)]
+    pub fn set_curve_preferences(&mut self, tiers: &[&[SslCurve]]) -> Result<(), ErrorStack> {
+        let (ids, flags) = curve_preference_lists(tiers);
+        // SAFETY: the mutable receiver owns a live configuration. By
+        // curve_preference_lists' Safety-usable invariant, flags.len() equals
+        // ids.len(). Both vectors own aligned, initialized storage for the
+        // specified count. set_group_ids_and_flags ignores both pointers at
+        // zero length and otherwise copies both inputs during the call. It
+        // retains no pointers and invokes no caller callbacks.
+        unsafe {
+            cvt_0i(ffi::SSL_CTX_set1_group_ids_with_flags(
+                self.as_ptr(),
+                ids.as_ptr(),
+                flags.as_ptr(),
+                ids.len(),
+            ))
+            .map(|_| ())
+        }
+    }
+
     /// Sets the context's compliance policy.
     ///
     /// This feature isn't available in the certified version of BoringSSL.
@@ -2400,6 +2449,11 @@ impl SslContext {
     #[corresponds(SSL_CTX_get_ciphers)]
     #[must_use]
     pub fn ciphers(&self) -> Option<&StackRef<SslCipher>> {
+        // SAFETY: the owned context keeps its native preference list alive.
+        // Only the uniquely owned builder can replace it, and a builder borrow
+        // prevents mutation until its returned stack borrow ends. After build,
+        // cloning the context only shares ownership; safe APIs cannot replace
+        // its cipher list. The non-null branch borrows that stack through self.
         unsafe {
             let ciphers = ffi::SSL_CTX_get_ciphers(self.as_ptr());
             if ciphers.is_null() {
@@ -3186,6 +3240,32 @@ impl SslRef {
         }
     }
 
+    /// Sets groups in server preference tiers, from most to least preferred.
+    /// Within a tier, the server honors the client's preference order. To use
+    /// the client's order for every supported group, place them in one tier.
+    /// On a client, the concatenated tiers specify the order advertised.
+    /// Empty tiers are ignored. An empty group list restores native defaults.
+    #[corresponds(SSL_set1_group_ids_with_flags)]
+    pub fn set_curve_preferences(&mut self, tiers: &[&[SslCurve]]) -> Result<(), ErrorStack> {
+        self.check_wire_settings_mutable()?;
+        let (ids, flags) = curve_preference_lists(tiers);
+        // SAFETY: the mutable receiver owns a live configuration. By
+        // curve_preference_lists' Safety-usable invariant, flags.len() equals
+        // ids.len(). Both vectors own aligned, initialized storage for the
+        // specified count. set_group_ids_and_flags ignores both pointers at
+        // zero length and otherwise copies both inputs during the call. It
+        // retains no pointers and invokes no caller callbacks.
+        unsafe {
+            cvt_0i(ffi::SSL_set1_group_ids_with_flags(
+                self.as_ptr(),
+                ids.as_ptr(),
+                flags.as_ptr(),
+                ids.len(),
+            ))
+            .map(|_| ())
+        }
+    }
+
     /// Set per-connection verification schemes advertised in ClientHello or CertificateRequest.
     #[corresponds(SSL_set_verify_algorithm_prefs)]
     pub fn set_verify_algorithm_prefs(
@@ -3494,14 +3574,18 @@ impl SslRef {
         if self.handshake_config_shed() {
             return empty_cipher_stack();
         }
+        // SAFETY: self keeps the SSL alive. The preceding check proves its
+        // handshake configuration exists; only operations requiring exclusive
+        // access can shed the configuration.
         let cipher_list = unsafe { ffi::SSL_get_ciphers(self.as_ptr()) };
         if cipher_list.is_null() {
             return empty_cipher_stack();
         }
         // SAFETY: `cipher_list` is a non-null `STACK_OF(SSL_CIPHER)` owned by
-        // the SSL's configuration (or context), which is not freed while `self`
-        // is borrowed (shedding happens inside handshake calls that need
-        // `&mut self`).
+        // the SSL's configuration or its retained context. Replacing the SSL's
+        // list, switching its context, or running its handshake (including its
+        // callbacks) takes exclusive access. A shared, built context has no
+        // safe cipher-list mutator. The shared result borrows self.
         unsafe { StackRef::from_ptr(cipher_list) }
     }
 

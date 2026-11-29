@@ -1166,7 +1166,11 @@ fn wire_settings_persist_across_ssl_clear() {
             .with_padding(Padding::ToLength(900)),
     )
     .unwrap();
-    let server = compression_server();
+    // Negotiate the key share already present in each first ClientHello.
+    let mut server = server_context();
+    server.set_curves(&[SslCurve::SECP256R1]).unwrap();
+    register_all(&mut server);
+    let server = server.build();
     let mut done = connect(ssl, Ssl::new(&server).unwrap());
     assert!(clear(done.client.ssl_mut()));
     reconnect(&mut done.client, Ssl::new(&server).unwrap());

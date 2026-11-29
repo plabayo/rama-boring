@@ -56,6 +56,10 @@ use std::mem::MaybeUninit;
 #[inline]
 #[must_use]
 pub fn sha1(data: &[u8]) -> [u8; 20] {
+    // SAFETY: RAMA_SHA1 forwards to the upstream SHA1 one-shot function.
+    // The slice supplies exactly its readable length (including zero). The
+    // disjoint output array has 20 writable bytes, all initialized by the
+    // synchronous call before assume_init. Neither pointer is retained.
     unsafe {
         let mut hash: MaybeUninit<[u8; 20]> = MaybeUninit::uninit();
         ffi::SHA1(data.as_ptr(), data.len(), hash.as_mut_ptr().cast());
@@ -67,6 +71,10 @@ pub fn sha1(data: &[u8]) -> [u8; 20] {
 #[inline]
 #[must_use]
 pub fn sha224(data: &[u8]) -> [u8; 28] {
+    // SAFETY: RAMA_SHA224 forwards to the upstream SHA224 one-shot function.
+    // The slice supplies exactly its readable length (including zero). The
+    // disjoint output array has 28 writable bytes, all initialized by the
+    // synchronous call before assume_init. Neither pointer is retained.
     unsafe {
         let mut hash: MaybeUninit<[u8; 28]> = MaybeUninit::uninit();
         ffi::SHA224(data.as_ptr(), data.len(), hash.as_mut_ptr().cast());
@@ -78,6 +86,10 @@ pub fn sha224(data: &[u8]) -> [u8; 28] {
 #[inline]
 #[must_use]
 pub fn sha256(data: &[u8]) -> [u8; 32] {
+    // SAFETY: RAMA_SHA256 forwards to the upstream SHA256 one-shot function.
+    // The slice supplies exactly its readable length (including zero). The
+    // disjoint output array has 32 writable bytes, all initialized by the
+    // synchronous call before assume_init. Neither pointer is retained.
     unsafe {
         let mut hash: MaybeUninit<[u8; 32]> = MaybeUninit::uninit();
         ffi::SHA256(data.as_ptr(), data.len(), hash.as_mut_ptr().cast());
@@ -89,6 +101,10 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
 #[inline]
 #[must_use]
 pub fn sha384(data: &[u8]) -> [u8; 48] {
+    // SAFETY: RAMA_SHA384 forwards to the upstream SHA384 one-shot function.
+    // The slice supplies exactly its readable length (including zero). The
+    // disjoint output array has 48 writable bytes, all initialized by the
+    // synchronous call before assume_init. Neither pointer is retained.
     unsafe {
         let mut hash: MaybeUninit<[u8; 48]> = MaybeUninit::uninit();
         ffi::SHA384(data.as_ptr(), data.len(), hash.as_mut_ptr().cast());
@@ -100,6 +116,10 @@ pub fn sha384(data: &[u8]) -> [u8; 48] {
 #[inline]
 #[must_use]
 pub fn sha512(data: &[u8]) -> [u8; 64] {
+    // SAFETY: RAMA_SHA512 forwards to the upstream SHA512 one-shot function.
+    // The slice supplies exactly its readable length (including zero). The
+    // disjoint output array has 64 writable bytes, all initialized by the
+    // synchronous call before assume_init. Neither pointer is retained.
     unsafe {
         let mut hash: MaybeUninit<[u8; 64]> = MaybeUninit::uninit();
         ffi::SHA512(data.as_ptr(), data.len(), hash.as_mut_ptr().cast());
@@ -111,6 +131,10 @@ pub fn sha512(data: &[u8]) -> [u8; 64] {
 #[inline]
 #[must_use]
 pub fn sha512_256(data: &[u8]) -> [u8; 32] {
+    // SAFETY: RAMA_SHA512_256 forwards to the upstream SHA512_256 one-shot function.
+    // The slice supplies exactly its readable length (including zero). The
+    // disjoint output array has 32 writable bytes, all initialized by the
+    // synchronous call before assume_init. Neither pointer is retained.
     unsafe {
         let mut hash: MaybeUninit<[u8; 32]> = MaybeUninit::uninit();
         ffi::SHA512_256(data.as_ptr(), data.len(), hash.as_mut_ptr().cast());

@@ -608,8 +608,8 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
 
     apply_patch(config, "rama_symbols.patch")?;
     apply_patch(config, "rama_boringssl_cmake.patch")?;
-    apply_patch(config, "rama_boring_prefix.patch")?;
     apply_patch(config, "rama_config_query.patch")?;
+    apply_patch(config, "rama_api_compat.patch")?;
 
     Ok(())
 }
@@ -912,9 +912,8 @@ fn generate_bindings(config: &Config) {
 
 /// Keeps the symbol prefix out of Rust type names.
 ///
-/// `rama_symbols.patch` prefixes the `ssl_session_st` struct tag in C (its C++
-/// destructors live outside the `bssl` namespace and must not collide with
-/// another BoringSSL in the process). Bindgen would turn that into a public
+/// `rama_symbols.patch` isolates the global C++ `ssl_session_st` tag from
+/// older BoringSSL session definitions. Bindgen would turn it into a public
 /// Rust type named after the crate version, which changes on every release.
 /// Types are only referenced by pointer from Rust, so their Rust names do not
 /// affect linking; functions and statics keep their prefixed `link_name`.

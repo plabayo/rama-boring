@@ -1109,6 +1109,36 @@ fn groups_and_curve(client: Ssl, server: Ssl) -> (Vec<u16>, Option<SslCurve>) {
 }
 
 #[test]
+fn server_group_preference_controls_selection_and_retry() {
+    for (client_preference, per_connection, expected, count) in [
+        (false, false, SslCurve::X25519, 2),
+        (true, false, SslCurve::SECP256R1, 1),
+        (true, true, SslCurve::SECP256R1, 1),
+    ] {
+        let curves = [SslCurve::X25519, SslCurve::SECP256R1];
+        let mut client = client(|ctx| {
+            ctx.set_curves(&[SslCurve::SECP256R1, SslCurve::X25519])
+                .unwrap();
+        });
+        client
+            .set_client_key_shares(&[SslCurve::SECP256R1])
+            .unwrap();
+        let mut ctx = server_context();
+        ctx.set_curves(&curves).unwrap();
+        if client_preference && !per_connection {
+            ctx.set_curve_preferences(&[&curves]).unwrap();
+        }
+        let mut server = Ssl::new(&ctx.build()).unwrap();
+        if per_connection {
+            server.set_curve_preferences(&[&curves]).unwrap();
+        }
+        let (hellos, client) = hellos_of(client, server);
+        assert_eq!(hellos.len(), count);
+        assert_eq!(client.done().ssl().curve(), Some(expected));
+    }
+}
+
+#[test]
 fn context_curves_are_sent_in_order() {
     let ssl = client(|ctx| {
         ctx.set_grease_enabled(false);
@@ -1157,7 +1187,7 @@ fn connection_curves_replace_the_context_curves() {
         assert_eq!(is_grease(groups[0]), grease, "{groups:04x?}");
         let groups: Vec<u16> = groups.into_iter().filter(|g| !is_grease(*g)).collect();
         assert_eq!(groups, [P384, MLKEM, X25519]);
-        assert_eq!(curve, Some(SslCurve::SECP384R1));
+        assert_eq!(curve, Some(SslCurve::X25519_MLKEM768));
 
         // Another connection from the same context keeps the context's list.
         let (groups, curve) =
@@ -1208,7 +1238,7 @@ fn native_and_raw_group_setters_replace_each_other() {
                 .unwrap();
             ssl.set_curves_list("P-384:P-256").unwrap();
         }),
-        (vec![P384, P256], Some(SslCurve::SECP384R1))
+        (vec![P384, P256], Some(SslCurve::SECP256R1))
     );
     let (raw, curve) = groups(&|ssl| {
         ssl.set_curves(&[SslCurve::SECP384R1]).unwrap();
@@ -1216,7 +1246,7 @@ fn native_and_raw_group_setters_replace_each_other() {
             .unwrap();
     });
     assert_eq!(shape(&raw), [Some(P256), None, Some(X25519)]);
-    assert_eq!(curve, Some(SslCurve::SECP256R1));
+    assert_eq!(curve, Some(SslCurve::X25519));
 }
 
 #[test]
