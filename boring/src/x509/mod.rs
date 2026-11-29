@@ -37,7 +37,7 @@ use crate::ssl::SslRef;
 use crate::stack::{Stack, StackRef, Stackable};
 use crate::string::OpensslString;
 use crate::util::ForeignTypeRefExt;
-use crate::x509::verify::{X509VerifyParam, X509VerifyParamRef};
+use crate::x509::verify::{X509CheckFlags, X509VerifyParam, X509VerifyParamRef};
 use crate::{cvt, cvt_n, cvt_p, try_int};
 use crate::{ffi, free_data_box};
 
@@ -930,13 +930,30 @@ impl X509Ref {
         }
     }
 
+    /// Checks whether the certificate matches the given hostname.
+    ///
+    /// This uses the default hostname matching behavior. Use
+    /// [`X509Ref::check_host_with_flags`] to customize it.
     pub fn check_host(&self, host: &str) -> Result<bool, ErrorStack> {
+        self.check_host_with_flags(host, X509CheckFlags::empty())
+    }
+
+    /// Checks whether the certificate matches the given hostname using the supplied flags.
+    #[corresponds(X509_check_host)]
+    pub fn check_host_with_flags(
+        &self,
+        host: &str,
+        flags: X509CheckFlags,
+    ) -> Result<bool, ErrorStack> {
+        // SAFETY: self borrows a live X509. BoringSSL reads the supplied byte
+        // count, including zero, from host during this call. A null output
+        // discards the matched name and transfers no ownership.
         unsafe {
             cvt_n(ffi::X509_check_host(
                 self.as_ptr(),
                 host.as_ptr().cast(),
                 host.len(),
-                0,
+                flags.bits(),
                 std::ptr::null_mut(),
             ))
             .map(|n| n == 1)

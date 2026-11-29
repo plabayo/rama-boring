@@ -679,7 +679,7 @@ impl From<u16> for ExtensionType {
     }
 }
 
-/// An SSL/TLS protocol version.
+/// An SSL/TLS/DTLS protocol version.
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub struct SslVersion(u16);
 
@@ -698,6 +698,15 @@ impl SslVersion {
 
     /// TLSv1.3
     pub const TLS1_3: SslVersion = SslVersion(ffi::TLS1_3_VERSION as _);
+
+    /// DTLSv1.0
+    pub const DTLS1: SslVersion = SslVersion(ffi::DTLS1_VERSION as _);
+
+    /// DTLSv1.2
+    pub const DTLS1_2: SslVersion = SslVersion(ffi::DTLS1_2_VERSION as _);
+
+    /// DTLSv1.3
+    pub const DTLS1_3: SslVersion = SslVersion(ffi::DTLS1_3_VERSION as _);
 }
 
 impl TryFrom<u16> for SslVersion {
@@ -709,7 +718,10 @@ impl TryFrom<u16> for SslVersion {
             | ffi::TLS1_VERSION
             | ffi::TLS1_1_VERSION
             | ffi::TLS1_2_VERSION
-            | ffi::TLS1_3_VERSION => Ok(Self(value)),
+            | ffi::TLS1_3_VERSION
+            | ffi::DTLS1_VERSION
+            | ffi::DTLS1_2_VERSION
+            | ffi::DTLS1_3_VERSION => Ok(Self(value)),
             _ => Err("Unknown SslVersion"),
         }
     }
@@ -723,6 +735,9 @@ impl fmt::Debug for SslVersion {
             Self::TLS1_1 => "TLS1_1",
             Self::TLS1_2 => "TLS1_2",
             Self::TLS1_3 => "TLS1_3",
+            Self::DTLS1 => "DTLS1",
+            Self::DTLS1_2 => "DTLS1_2",
+            Self::DTLS1_3 => "DTLS1_3",
             _ => return write!(f, "{:#06x}", self.0),
         })
     }
@@ -736,6 +751,9 @@ impl fmt::Display for SslVersion {
             Self::TLS1_1 => "TLSv1.1",
             Self::TLS1_2 => "TLSv1.2",
             Self::TLS1_3 => "TLSv1.3",
+            Self::DTLS1 => "DTLSv1.0",
+            Self::DTLS1_2 => "DTLSv1.2",
+            Self::DTLS1_3 => "DTLSv1.3",
             _ => return write!(f, "unknown ({:#06x})", self.0),
         })
     }
@@ -1596,17 +1614,13 @@ impl SslContextBuilder {
         unsafe { cvt(ffi::SSL_CTX_use_PrivateKey(self.as_ptr(), key.as_ptr())) }
     }
 
-    /// Sets the list of supported ciphers for protocols before TLSv1.3, ignoring meaningless entries.
+    /// Configures the cipher suites available to TLS 1.2 and earlier.
+    /// Unrecognized entries are ignored. An empty resulting list returns an error.
+    /// Use [`Self::set_strict_cipher_list`] to reject unrecognized entries.
+    /// For server-side TLS 1.3 selection, see [`SslRef::set_tls13_server_ciphers`].
+    /// For exact ClientHello ordering across versions, see [`Self::set_raw_cipher_list`].
     ///
-    /// See [`SslContextBuilder::set_strict_cipher_list()`].
-    ///
-    /// The `set_ciphersuites` method controls the cipher suites for TLSv1.3 in OpenSSL.
-    /// BoringSSL doesn't implement `set_ciphersuites`.
-    /// See [ssl.h](https://github.com/google/boringssl/blob/master/include/openssl/ssl.h#L1542-L1544).
-    ///
-    /// See [`ciphers`] for details on the format.
-    ///
-    /// [`ciphers`]: https://www.openssl.org/docs/manmaster/apps/ciphers.html
+    /// See BoringSSL's [cipher list syntax](https://commondatastorage.googleapis.com/chromium-boringssl-docs/ssl.h.html#Cipher-suite-configuration).
     #[corresponds(SSL_CTX_set_cipher_list)]
     pub fn set_cipher_list(&mut self, cipher_list: &str) -> Result<(), ErrorStack> {
         let cipher_list = CString::new(cipher_list).map_err(ErrorStack::internal_error)?;
@@ -1618,16 +1632,9 @@ impl SslContextBuilder {
         }
     }
 
-    /// Sets the list of supported ciphers for protocols before TLSv1.3 but do not
-    /// tolerate anything meaningless in the cipher list.
-    ///
-    /// The `set_ciphersuites` method controls the cipher suites for TLSv1.3 in OpenSSL.
-    /// BoringSSL doesn't implement `set_ciphersuites`.
-    /// See <https://github.com/google/boringssl/blob/main/include/openssl/ssl.h#L1685>
-    ///
-    /// See [`ciphers`] for details on the format.
-    ///
-    /// [`ciphers`]: <https://docs.openssl.org/master/man1/openssl-ciphers/>.
+    /// Configures the cipher suites available to TLS 1.2 and earlier, returning
+    /// an error for unrecognized entries. See [`Self::set_cipher_list`] for the
+    /// list syntax and [`Self::set_raw_cipher_list`] for exact ClientHello ordering.
     #[corresponds(SSL_CTX_set_strict_cipher_list)]
     pub fn set_strict_cipher_list(&mut self, cipher_list: &str) -> Result<(), ErrorStack> {
         let cipher_list = CString::new(cipher_list).map_err(ErrorStack::internal_error)?;

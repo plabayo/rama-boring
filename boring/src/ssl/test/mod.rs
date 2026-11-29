@@ -839,6 +839,79 @@ fn test_connect_with_srtp_ctx() {
     assert_eq!(buf[..], buf2[..]);
 }
 
+#[test]
+fn dtls_version_identifiers() {
+    for (wire, version, label, debug) in [
+        (0xfeff, SslVersion::DTLS1, "DTLSv1.0", "DTLS1"),
+        (0xfefd, SslVersion::DTLS1_2, "DTLSv1.2", "DTLS1_2"),
+        (0xfefc, SslVersion::DTLS1_3, "DTLSv1.3", "DTLS1_3"),
+    ] {
+        assert_eq!(SslVersion::try_from(wire), Ok(version));
+        assert_eq!(version.0, wire);
+        assert_eq!(version.to_string(), label);
+        assert_eq!(format!("{version:?}"), debug);
+    }
+    assert!(SslVersion::try_from(0xfefe).is_err());
+}
+
+#[test]
+fn dtls_1_3_over_udp() {
+    use std::net::UdpSocket;
+    use std::time::Duration;
+
+    #[derive(Debug)]
+    struct Datagram(UdpSocket);
+
+    impl Read for Datagram {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            self.0.recv(buf)
+        }
+    }
+
+    impl Write for Datagram {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0.send(buf)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let server = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let client = UdpSocket::bind("127.0.0.1:0").unwrap();
+    for (socket, peer) in [(&server, &client), (&client, &server)] {
+        socket.connect(peer.local_addr().unwrap()).unwrap();
+        let timeout = Some(Duration::from_secs(5));
+        socket.set_read_timeout(timeout).unwrap();
+        socket.set_write_timeout(timeout).unwrap();
+    }
+
+    let server = thread::spawn(move || {
+        let mut ctx = SslContext::builder(SslMethod::dtls()).unwrap();
+        ctx.set_certificate_file("test/cert.pem", SslFiletype::PEM)
+            .unwrap();
+        ctx.set_private_key_file("test/key.pem", SslFiletype::PEM)
+            .unwrap();
+        ctx.set_max_proto_version(Some(SslVersion::DTLS1_3))
+            .unwrap();
+        let mut ssl = Ssl::new(&ctx.build()).unwrap();
+        ssl.set_mtu(1500).unwrap();
+        let stream = ssl.accept(Datagram(server)).unwrap();
+        assert_eq!(stream.ssl().version(), Some(SslVersion::DTLS1_3));
+    });
+
+    let mut ctx = SslContext::builder(SslMethod::dtls()).unwrap();
+    ctx.set_max_proto_version(Some(SslVersion::DTLS1_3))
+        .unwrap();
+    let mut ssl = Ssl::new(&ctx.build()).unwrap();
+    ssl.set_mtu(1500).unwrap();
+    let stream = ssl.connect(Datagram(client)).unwrap();
+    assert_eq!(stream.ssl().version(), Some(SslVersion::DTLS1_3));
+    assert_eq!(stream.ssl().version_str(), "DTLSv1.3");
+    server.join().unwrap();
+}
+
 /// Tests that when both the client as well as the server use SRTP and their
 /// lists of supported protocols have an overlap -- with only ONE protocol
 /// being valid for both.

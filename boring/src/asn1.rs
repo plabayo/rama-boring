@@ -280,7 +280,7 @@ impl fmt::Display for Asn1TimeRef {
 
 impl fmt::Debug for Asn1TimeRef {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(&self.to_string())
+        fmt::Display::fmt(self, f)
     }
 }
 
@@ -628,7 +628,7 @@ impl fmt::Display for Asn1ObjectRef {
 
 impl fmt::Debug for Asn1ObjectRef {
     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
-        fmt.write_str(self.to_string().as_str())
+        fmt::Display::fmt(self, fmt)
     }
 }
 
@@ -664,6 +664,7 @@ mod tests {
     fn time_from_unix() {
         let t = Asn1Time::from_unix(0).unwrap();
         assert_eq!("Jan  1 00:00:00 1970 GMT", t.to_string());
+        assert_eq!(format!("{:?}", t.as_ref()), t.to_string());
     }
 
     #[test]
@@ -717,6 +718,7 @@ mod tests {
     fn object_from_str() {
         let object = Asn1Object::from_str("2.16.840.1.101.3.4.2.1").unwrap();
         assert_eq!(object.nid(), Nid::SHA256);
+        assert_eq!(format!("{:?}", object.as_ref()), object.to_string());
     }
 
     #[test]

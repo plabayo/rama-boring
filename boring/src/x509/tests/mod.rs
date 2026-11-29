@@ -20,6 +20,23 @@ fn pkey() -> PKey<Private> {
 }
 
 #[test]
+fn check_host_with_explicit_flags() {
+    use crate::x509::verify::X509CheckFlags;
+
+    let cert = X509::from_pem(include_bytes!("../../../test/cert-wildcard.pem")).unwrap();
+    let name = "www.foobar.com";
+    assert!(cert.check_host(name).unwrap());
+    assert!(cert
+        .check_host_with_flags(name, X509CheckFlags::empty())
+        .unwrap());
+    assert!(!cert
+        .check_host_with_flags(name, X509CheckFlags::NO_WILDCARDS)
+        .unwrap());
+    assert!(!cert.check_host("").unwrap());
+    assert!(cert.check_host("www\0.example.com").is_err());
+}
+
+#[test]
 fn test_cert_loading() {
     let cert = include_bytes!("../../../test/cert.pem");
     let cert = X509::from_pem(cert).unwrap();
