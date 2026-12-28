@@ -144,9 +144,12 @@ jobs:
             rust: stable
             os: ubuntu-latest
             check_only: true
+          # The hosted ARM pool frequently expires before assigning a runner.
+          # Xcode on Intel builds both architectures and runs the x86_64 tests natively.
           - thing: aarch64-ios
             target: aarch64-apple-ios
-            os: macos-latest
+            rust: stable
+            os: macos-15-intel
             check_only: true
             custom_env:
               IPHONEOS_DEPLOYMENT_TARGET: 17.5
@@ -154,13 +157,15 @@ jobs:
             # but for now, make sure that BoringSSL only builds.
           - thing: aarch64-ios-sim
             target: aarch64-apple-ios-sim
-            os: macos-latest
+            rust: stable
+            os: macos-15-intel
             check_only: true
             custom_env:
               IPHONEOS_DEPLOYMENT_TARGET: 17.5
           - thing: x86_64-ios
             target: x86_64-apple-ios
-            os: macos-latest
+            rust: stable
+            os: macos-15-intel
             check_only: true
             custom_env:
               IPHONEOS_DEPLOYMENT_TARGET: 17.5
@@ -198,12 +203,12 @@ jobs:
           - thing: arm64-macos
             target: aarch64-apple-darwin
             rust: stable
-            os: macos-latest
+            os: macos-15-intel
             check_only: true
           - thing: x86_64-macos
             target: x86_64-apple-darwin
             rust: stable
-            os: macos-latest
+            os: macos-15-intel
           - thing: wasm32-emscripten
             target: wasm32-unknown-emscripten
             rust: stable
@@ -379,7 +384,8 @@ jobs:
         #
         # Both of these may no longer be the case after updating the BoringSSL
         # submodules to a new revision, so it's important to test this on CI.
-        run: cargo publish --dry-run -p rama-boring-sys
+        # Also validate the packaged ARM64 libraries when cross-building on Intel.
+        run: cargo publish --dry-run -p rama-boring-sys ${{ matrix.thing == 'arm64-macos' && '--target aarch64-apple-darwin' || '' }}
 
   windows-assembly:
     permissions:
@@ -556,7 +562,7 @@ jobs:
     permissions:
       contents: read
     name: Cross build from macOS to Linux
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     strategy:
       matrix:
         include:
