@@ -91,6 +91,7 @@ jobs:
     name: Test
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         thing:
           - stable
@@ -316,7 +317,7 @@ jobs:
           use-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
       - name: Install cargo-zigbuild
         if: contains(matrix.target, 'unknown-linux-musl')
-        run: cargo install --version 0.23.2 cargo-zigbuild --locked
+        run: cargo install --version 0.25.1 cargo-zigbuild --locked
       - name: Setup Emscripten
         if: matrix.thing == 'wasm32-emscripten'
         uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
