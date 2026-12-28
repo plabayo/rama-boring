@@ -99,16 +99,11 @@ jobs:
           - arm64-android
           - i686-android
           - x86_64-android
-          - aarch64-ios
-          - aarch64-ios-sim
-          - x86_64-ios
           - i686-linux
           - arm-linux
           - aarch64-linux
           - aarch64-musl
           - x86_64-musl
-          - arm64-macos
-          - x86_64-macos
           - x86_64-mingw
           - wasm32-emscripten
           - i686-msvc
@@ -144,31 +139,6 @@ jobs:
             rust: stable
             os: ubuntu-latest
             check_only: true
-          # The hosted ARM pool frequently expires before assigning a runner.
-          # Xcode on Intel builds both architectures and runs the x86_64 tests natively.
-          - thing: aarch64-ios
-            target: aarch64-apple-ios
-            rust: stable
-            os: macos-15-intel
-            check_only: true
-            custom_env:
-              IPHONEOS_DEPLOYMENT_TARGET: 17.5
-            # It's... theoretically possible to run tests on iPhone Simulator,
-            # but for now, make sure that BoringSSL only builds.
-          - thing: aarch64-ios-sim
-            target: aarch64-apple-ios-sim
-            rust: stable
-            os: macos-15-intel
-            check_only: true
-            custom_env:
-              IPHONEOS_DEPLOYMENT_TARGET: 17.5
-          - thing: x86_64-ios
-            target: x86_64-apple-ios
-            rust: stable
-            os: macos-15-intel
-            check_only: true
-            custom_env:
-              IPHONEOS_DEPLOYMENT_TARGET: 17.5
           - thing: i686-linux
             target: i686-unknown-linux-gnu
             rust: stable
@@ -200,15 +170,6 @@ jobs:
             target: x86_64-unknown-linux-musl
             rust: stable
             os: ubuntu-latest
-          - thing: arm64-macos
-            target: aarch64-apple-darwin
-            rust: stable
-            os: macos-15-intel
-            check_only: true
-          - thing: x86_64-macos
-            target: x86_64-apple-darwin
-            rust: stable
-            os: macos-15-intel
           - thing: wasm32-emscripten
             target: wasm32-unknown-emscripten
             rust: stable
@@ -343,7 +304,7 @@ jobs:
         shell: bash
         env: ${{ matrix.custom_env }}
       - name: Audit native symbol prefixes
-        if: matrix.thing == 'stable' || endsWith(matrix.thing, '-macos')
+        if: matrix.thing == 'stable'
         run: cargo build -p rama-boring-sys --target ${{ matrix.target }} --message-format=json | python3 .github/scripts/audit-native-symbols.py
         shell: bash
       - name: Run patched BoringSSL native tests
@@ -384,8 +345,63 @@ jobs:
         #
         # Both of these may no longer be the case after updating the BoringSSL
         # submodules to a new revision, so it's important to test this on CI.
-        # Also validate the packaged ARM64 libraries when cross-building on Intel.
-        run: cargo publish --dry-run -p rama-boring-sys ${{ matrix.thing == 'arm64-macos' && '--target aarch64-apple-darwin' || '' }}
+        run: cargo publish --dry-run -p rama-boring-sys
+
+  apple:
+    permissions:
+      contents: read
+    name: macOS and iOS
+    # Reserve one Intel host for all five targets. Separate Apple jobs can
+    # expire in the hosted queue. ARM64 is cross-built, x86_64 runs natively.
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: boring-sys/deps/boringssl/go.mod
+          cache: false
+      - name: Install Apple targets
+        id: targets
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin \
+            aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+      - name: Test x86_64 macOS and audit native symbols
+        shell: bash
+        run: |
+          cargo build --target x86_64-apple-darwin --tests
+          cargo test --target x86_64-apple-darwin
+          cargo build -p rama-boring-sys --target x86_64-apple-darwin --message-format=json | python3 .github/scripts/audit-native-symbols.py
+      # Keep independent target checks running after a failure, like fail-fast: false.
+      - name: Build ARM64 macOS tests and audit native symbols
+        if: ${{ !cancelled() && steps.targets.outcome == 'success' }}
+        shell: bash
+        run: |
+          cargo build --target aarch64-apple-darwin --tests
+          cargo build -p rama-boring-sys --target aarch64-apple-darwin --message-format=json | python3 .github/scripts/audit-native-symbols.py
+      - name: Build iOS device tests
+        if: ${{ !cancelled() && steps.targets.outcome == 'success' }}
+        run: IPHONEOS_DEPLOYMENT_TARGET=17.5 cargo build --target aarch64-apple-ios --tests
+      - name: Build ARM64 iOS simulator tests
+        if: ${{ !cancelled() && steps.targets.outcome == 'success' }}
+        run: IPHONEOS_DEPLOYMENT_TARGET=17.5 cargo build --target aarch64-apple-ios-sim --tests
+      - name: Build x86_64 iOS simulator tests
+        if: ${{ !cancelled() && steps.targets.outcome == 'success' }}
+        run: IPHONEOS_DEPLOYMENT_TARGET=17.5 cargo build --target x86_64-apple-ios --tests
+      - name: Verify the packaged native crate on Intel macOS
+        if: ${{ !cancelled() && steps.targets.outcome == 'success' }}
+        run: cargo publish --dry-run -p rama-boring-sys
+      - name: Verify the packaged native crate for ARM64 macOS
+        if: ${{ !cancelled() && steps.targets.outcome == 'success' }}
+        run: cargo publish --dry-run -p rama-boring-sys --target aarch64-apple-darwin
 
   windows-assembly:
     permissions:
@@ -581,16 +597,17 @@ jobs:
           go-version-file: boring-sys/deps/boringssl/go.mod
           cache: false
       - name: Install ${{ matrix.target }} toolchain
-        # Newer Homebrew refuses to install formulae from untrusted third-party
-        # taps; `brew trust` doesn't exist on older versions, hence `|| true`.
-        run: |
-          brew tap messense/macos-cross-toolchains
-          brew trust messense/macos-cross-toolchains || true
-          brew install ${{ matrix.target }}
-      - name: Set BORING_BSSL_SYSROOT
-        run: echo "BORING_BSSL_SYSROOT=$(brew --prefix ${{ matrix.target }})/toolchain/${{ matrix.target }}/sysroot" >> "$GITHUB_ENV"
+        # The Intel Homebrew formula builds unrelated dependencies from source.
+        # Pin its GCC archive and verify it before extracting any executables.
         shell: bash
-      - name: Set CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER
-        run: echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=${{ matrix.target }}-gcc" >> "$GITHUB_ENV"
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL -o toolchain.tar.gz \
+            https://github.com/messense/homebrew-macos-cross-toolchains/releases/download/v15.2.0/x86_64-unknown-linux-gnu-x86_64-darwin.tar.gz
+          echo 'd82e9eb461939fe079b47c0a55c9c4130310507eeb55e60f076e65f3d4c6cb1e  toolchain.tar.gz' | shasum -a 256 -c -
+          tar -xzf toolchain.tar.gz
+          echo "$RUNNER_TEMP/${{ matrix.target }}/bin" >> "$GITHUB_PATH"
+          echo "BORING_BSSL_SYSROOT=$RUNNER_TEMP/${{ matrix.target }}/${{ matrix.target }}/sysroot" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=${{ matrix.target }}-gcc" >> "$GITHUB_ENV"
       - name: Build for ${{ matrix.target }}
         run: cargo build --target ${{ matrix.target }} --all-targets
