@@ -45,7 +45,7 @@ use super::{
     PrivateKeyMethodError, SelectCertError, SniError, Ssl, SslAlert, SslContext, SslContextRef,
     SslInfoCallbackAlert, SslInfoCallbackMode, SslInfoCallbackValue, SslRef, SslSession,
     SslSessionRef, SslSignatureAlgorithm, SslVerifyError, CERT_COMPRESSED_INDEX,
-    CERT_DECOMPRESSED_INDEX, SESSION_CTX_INDEX,
+    CERT_DECOMPRESSED_INDEX,
 };
 use crate::error::ErrorStack;
 use crate::ffi;
@@ -96,7 +96,7 @@ unsafe fn zeroed_out_buf<'a>(buf: *mut u8, len: usize) -> &'a mut [u8] {
 /// The [trampoline contract](self) for `SslContextBuilder::set_verify_callback`.
 /// `x509_ctx` is the store context being verified, exclusively accessible for
 /// this call, with the `SSL` at `X509StoreContext::ssl_idx`. The SSL's original
-/// session context (`SESSION_CTX_INDEX`) holds `F`.
+/// session context holds `F`.
 pub(super) unsafe extern "C" fn raw_verify<F>(
     preverify_ok: c_int,
     x509_ctx: *mut ffi::X509_STORE_CTX,
@@ -118,8 +118,7 @@ where
             // it runs changes which context the connection uses.
             let ssl_context = unwind::LeakOnUnwind::new(
                 ctx.ex_data(ssl_idx)
-                    .and_then(|ssl| ssl.ex_data(*SESSION_CTX_INDEX))
-                    .cloned(),
+                    .map(|ssl| ssl.session_context().to_owned()),
             );
             let Some(verify) = ssl_context.as_ref().and_then(|c| c.ex_data(verify_idx)) else {
                 return 0;
@@ -142,7 +141,7 @@ where
 ///
 /// The [trampoline contract](self) for
 /// `SslContextBuilder::set_custom_verify_callback`. `out_alert` is valid for
-/// a one-byte write. The session context (`SESSION_CTX_INDEX`) holds `F`.
+/// a one-byte write. The session context holds `F`.
 pub(super) unsafe extern "C" fn raw_custom_verify<F>(
     ssl: *mut ffi::SSL,
     out_alert: *mut u8,
@@ -154,10 +153,9 @@ where
         let custom_verify_idx = SslContext::cached_ex_index::<F>();
 
         // SSL_set_SSL_CTX preserves the verification callback installed at SSL_new.
-        let ssl_context = unwind::LeakOnUnwind::new(ssl.ex_data(*SESSION_CTX_INDEX).cloned());
+        let ssl_context = unwind::LeakOnUnwind::new(ssl.session_context().to_owned());
         let callback = ssl_context
-            .as_ref()
-            .and_then(|ctx| ctx.ex_data(custom_verify_idx))
+            .ex_data(custom_verify_idx)
             .ok_or(SslVerifyError::Invalid(SslAlert::INTERNAL_ERROR))?;
 
         callback(ssl)
@@ -324,11 +322,8 @@ where
         let psk_cap = psk_sl.len();
 
         // SSL_new copies this callback; routing does not replace it.
-        let ssl_context = unwind::LeakOnUnwind::new(ssl.ex_data(*SESSION_CTX_INDEX).cloned());
-        let Some(callback) = ssl_context
-            .as_ref()
-            .and_then(|ctx| ctx.ex_data(SslContext::cached_ex_index::<F>()))
-        else {
+        let ssl_context = unwind::LeakOnUnwind::new(ssl.session_context().to_owned());
+        let Some(callback) = ssl_context.ex_data(SslContext::cached_ex_index::<F>()) else {
             return 0;
         };
 
@@ -395,11 +390,8 @@ where
         let psk_cap = psk_sl.len();
 
         // SSL_new copies this callback; routing does not replace it.
-        let ssl_context = unwind::LeakOnUnwind::new(ssl.ex_data(*SESSION_CTX_INDEX).cloned());
-        let Some(callback) = ssl_context
-            .as_ref()
-            .and_then(|ctx| ctx.ex_data(SslContext::cached_ex_index::<F>()))
-        else {
+        let ssl_context = unwind::LeakOnUnwind::new(ssl.session_context().to_owned());
+        let Some(callback) = ssl_context.ex_data(SslContext::cached_ex_index::<F>()) else {
             return 0;
         };
 
@@ -532,7 +524,7 @@ unsafe fn to_uninit<'a, T: 'a>(ptr: *mut T) -> &'a mut MaybeUninit<T> {
 /// `SslContextBuilder::set_ticket_key_callback`. `key_name` (16 bytes) and
 /// `iv` (`EVP_MAX_IV_LENGTH` bytes) are writable; `evp_ctx` and `hmac_ctx` are
 /// live, initialized but unkeyed contexts that nothing else accesses during
-/// the call. The session context (`SESSION_CTX_INDEX`) holds `F`.
+/// the call. The session context holds `F`.
 /// `encrypt` is 0 or 1. For 0, both arrays contain initialized input bytes;
 /// for 1, they may be uninitialized and this trampoline initializes them.
 /// `F` satisfies `SslContextBuilder::set_ticket_key_callback`'s success-context
@@ -563,11 +555,8 @@ where
         let ssl = unsafe { SslRef::from_ptr_mut(ssl) };
 
         // BoringSSL invokes the ticket callback from the original session context.
-        let ssl_context = unwind::LeakOnUnwind::new(ssl.ex_data(*SESSION_CTX_INDEX).cloned());
-        let Some(callback) = ssl_context
-            .as_ref()
-            .and_then(|ctx| ctx.ex_data(SslContext::cached_ex_index::<F>()))
-        else {
+        let ssl_context = unwind::LeakOnUnwind::new(ssl.session_context().to_owned());
+        let Some(callback) = ssl_context.ex_data(SslContext::cached_ex_index::<F>()) else {
             return -1;
         };
 
@@ -761,16 +750,10 @@ where
             let ssl = unsafe { SslRef::from_ptr_mut(ssl) };
             let session = unsafe { SslSession::from_ptr(session) };
 
-            let callback = ssl
-                .ex_data(*SESSION_CTX_INDEX)
-                .expect("BUG: session context missing")
+            let context = unwind::LeakOnUnwind::new(ssl.session_context().to_owned());
+            let callback = context
                 .ex_data(SslContext::cached_ex_index::<F>())
                 .expect("BUG: new session callback missing");
-
-            // SAFETY: We can make `callback` outlive `ssl` because it is a callback
-            // stored in the session context set in `Ssl::new` so it is always
-            // guaranteed to outlive the lifetime of this function's scope.
-            let callback = unsafe { &*std::ptr::from_ref::<F>(callback) };
 
             callback(ssl, session);
 
@@ -840,16 +823,10 @@ where
             let data = unsafe { crate::util::slice_or_empty(data, len as usize) };
             let copy = unsafe { &mut *copy };
 
-            let callback = ssl
-                .ex_data(*SESSION_CTX_INDEX)
-                .expect("BUG: session context missing")
+            let context = unwind::LeakOnUnwind::new(ssl.session_context().to_owned());
+            let callback = context
                 .ex_data(SslContext::cached_ex_index::<F>())
                 .expect("BUG: get session callback missing");
-
-            // SAFETY: We can make `callback` outlive `ssl` because it is a callback
-            // stored in the session context set in `Ssl::new` so it is always
-            // guaranteed to outlive the lifetime of this function's scope.
-            let callback = unsafe { &*std::ptr::from_ref::<F>(callback) };
 
             match callback(ssl, data) {
                 Ok(Some(session)) => {
@@ -1294,8 +1271,9 @@ pub(super) unsafe extern "C" fn raw_ctx_msg<F>(
             let ssl = unsafe { SslRef::from_ptr(ssl) };
             let message =
                 unsafe { super::SslMessage::from_raw(write_p, version, content_type, buf, len) };
-            let Some(callback) = super::connection::session_context(ssl)
-                .and_then(|ctx| ctx.ex_data(SslContext::cached_ex_index::<F>()))
+            let Some(callback) = ssl
+                .session_context()
+                .ex_data(SslContext::cached_ex_index::<F>())
             else {
                 return;
             };

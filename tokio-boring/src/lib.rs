@@ -162,6 +162,17 @@ impl<S> SslStream<S> {
         &mut self.0.get_mut().stream
     }
 
+    /// Consumes this `SslStream`, returning the underlying stream.
+    ///
+    /// This does not perform a TLS shutdown, so no close notification is sent
+    /// to the peer. Any data that BoringSSL has already read from the
+    /// underlying stream but that has not yet been returned by a read on this
+    /// `SslStream` is discarded.
+    #[must_use]
+    pub fn into_inner(self) -> S {
+        self.0.into_inner().stream
+    }
+
     fn run_in_context<F, R>(&mut self, ctx: &mut Context<'_>, f: F) -> R
     where
         F: FnOnce(&mut ssl::SslStream<AsyncStreamBridge<S>>) -> R,
@@ -546,7 +557,7 @@ mod tests {
         let waker = Waker::from(Arc::clone(&wake));
         let mut context = Context::from_waker(&waker);
         let expected_count = Arc::strong_count(&wake);
-        let mut future = Box::pin(connect(config, None, stream));
+        let mut future = std::pin::pin!(connect(config, None, stream));
 
         let Poll::Ready(Err(error)) = future.as_mut().poll(&mut context) else {
             panic!("closed peer must fail the handshake immediately");

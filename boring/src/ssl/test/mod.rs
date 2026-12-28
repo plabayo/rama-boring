@@ -26,6 +26,7 @@ use crate::x509::{X509Name, X509};
 
 use super::CompliancePolicy;
 
+mod alpn;
 mod alps;
 mod ca_names;
 mod cert_compressor;
@@ -34,15 +35,20 @@ mod certificate_selection;
 mod client_hello;
 mod credentials;
 mod custom_verify;
+mod early_data;
 mod ech;
 pub(crate) mod ech_grease;
 mod legacy;
+mod mock_clock;
+mod preferences;
 mod private_key_method;
+mod scts;
 mod server;
 mod session;
 mod session_resumption;
 mod soundness;
 mod trust_anchors;
+mod typed_trust_anchors;
 
 #[test]
 fn per_connection_signature_preferences_accept_matching_scheme() {
@@ -1985,3 +1991,82 @@ mod wire_fuzz;
 pub(crate) mod reverify;
 
 mod server_padding;
+
+#[test]
+fn x509_operations_return_errors_without_x509() {
+    // SAFETY: Only use buffer-compatible operations. The fallible X.509
+    // wrappers below must reject this method before entering native X.509 code.
+    let method = unsafe { SslMethod::tls_with_buffer() };
+    let mut ctx = SslContext::builder(method).unwrap();
+    let cert = X509::from_pem(CERT).unwrap();
+
+    let errors = [
+        ctx.set_verify_cert_store(X509StoreBuilder::new().unwrap().build())
+            .unwrap_err(),
+        ctx.set_default_verify_paths().unwrap_err(),
+        ctx.load_verify_locations(Some(Path::new("unused")), None)
+            .unwrap_err(),
+        ctx.add_client_ca(&cert).unwrap_err(),
+        ctx.set_certificate_file(Path::new("unused"), SslFiletype::PEM)
+            .unwrap_err(),
+        ctx.set_certificate_chain_file(Path::new("unused"))
+            .unwrap_err(),
+        ctx.set_certificate(&cert).unwrap_err(),
+        ctx.add_extra_chain_cert(X509::from_pem(CERT).unwrap())
+            .unwrap_err(),
+    ];
+
+    for error in errors {
+        assert!(error
+            .to_string()
+            .contains("not configured for X.509 certificates"));
+    }
+
+    let ctx = ctx.build();
+    let mut ssl = Ssl::new(&ctx).unwrap();
+    let errors = [
+        ssl.set_verify_cert_store(X509StoreBuilder::new().unwrap().build())
+            .unwrap_err(),
+        ssl.set_certificate(&cert).unwrap_err(),
+        ssl.add_chain_cert(&cert).unwrap_err(),
+    ];
+
+    for error in errors {
+        assert!(error
+            .to_string()
+            .contains("not configured for X.509 certificates"));
+    }
+}
+
+#[test]
+fn ssl_custom_verify_callback_without_x509() {
+    let server = Server::builder().build();
+    // SAFETY: Custom verification uses no native X.509 operations.
+    let method = unsafe { SslMethod::tls_with_buffer() };
+    let ctx = SslContext::builder(method).unwrap().build();
+    let mut ssl = Ssl::new(&ctx).unwrap();
+    let called = Arc::new(AtomicBool::new(false));
+    let callback_called = called.clone();
+
+    ssl.set_custom_verify_callback(SslVerifyMode::PEER, move |_| {
+        callback_called.store(true, Ordering::SeqCst);
+        Ok(())
+    });
+
+    let mut stream = ssl.connect(server.connect_tcp()).unwrap();
+    stream.read_exact(&mut [0]).unwrap();
+
+    assert!(called.load(Ordering::SeqCst));
+}
+
+#[test]
+fn verify_mode_preserves_unmodeled_bits() {
+    let mode = SslVerifyMode::PEER | SslVerifyMode::from_bits_retain(0x4);
+    let mut ctx = SslContext::builder(SslMethod::tls()).unwrap();
+    ctx.set_verify(mode);
+
+    let ctx = ctx.build();
+    assert_eq!(ctx.verify_mode(), mode);
+    let ssl = Ssl::new(&ctx).unwrap();
+    assert_eq!(ssl.verify_mode(), mode);
+}

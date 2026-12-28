@@ -76,6 +76,9 @@ foreign_type_and_impl_send_sync! {
     pub struct CipherCtx;
 }
 
+/// Storage for the longest supported cipher IV.
+pub type CipherIv = [u8; ffi::EVP_MAX_IV_LENGTH as usize];
+
 impl CipherCtxRef {
     /// Configures CipherCtx for a fresh encryption operation using `cipher`.
     ///

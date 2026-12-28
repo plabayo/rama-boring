@@ -78,6 +78,14 @@ impl X509StoreBuilder {
 }
 
 impl X509StoreBuilderRef {
+    /// Adds a certificate revocation list to the store.
+    #[corresponds(X509_STORE_add_crl)]
+    pub fn add_crl(&mut self, crl: impl AsRef<super::crl::X509CrlRef>) -> Result<(), ErrorStack> {
+        let crl = crl.as_ref();
+        // SAFETY: x509.h takes its own reference to the borrowed CRL on success.
+        unsafe { cvt(ffi::X509_STORE_add_crl(self.as_ptr(), crl.as_ptr())) }
+    }
+
     /// Adds a certificate to the certificate store.
     // FIXME should take an &X509Ref
     #[corresponds(X509_STORE_add_cert)]

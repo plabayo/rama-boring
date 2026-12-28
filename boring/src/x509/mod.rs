@@ -41,6 +41,8 @@ use crate::x509::verify::{X509CheckFlags, X509VerifyParam, X509VerifyParamRef};
 use crate::{cvt, cvt_n, cvt_p, try_int};
 use crate::{ffi, free_data_box};
 
+pub mod crl;
+use crl::X509Crl;
 pub mod extension;
 pub mod store;
 pub mod verify;
@@ -252,15 +254,9 @@ impl X509StoreContextRef {
             return;
         }
 
-        unsafe {
-            let data = Box::new(data);
-
-            ffi::X509_STORE_CTX_set_ex_data(
-                self.as_ptr(),
-                index.as_raw(),
-                Box::into_raw(data).cast(),
-            );
-        }
+        // SAFETY: this exclusive X509_STORE_CTX has no value in the typed
+        // slot yet. Its registered destructor owns Box<T> on success.
+        unsafe { crate::ex_data::set_boxed(self, ffi::X509_STORE_CTX_set_ex_data, index, data) }
     }
 
     /// Returns the verify result of the context.
@@ -348,6 +344,41 @@ impl X509StoreContextRef {
     #[corresponds(X509_verify_cert)]
     pub fn verify_cert(&mut self) -> Result<bool, ErrorStack> {
         unsafe { cvt_n(ffi::X509_verify_cert(self.as_ptr())).map(|n| n != 0) }
+    }
+
+    /// Verifies the stored certificate with additional untrusted CRLs.
+    ///
+    /// CRLs are only checked when [`verify::X509VerifyFlags::CRL_CHECK`] is set
+    /// in the verification parameters. Set
+    /// [`verify::X509VerifyFlags::CRL_CHECK_ALL`] to check the entire chain.
+    /// Without these flags, revoked certificates can still verify successfully.
+    ///
+    /// This will only work inside a call to [`X509StoreContext::init`].
+    #[corresponds(X509_STORE_CTX_set0_crls)]
+    pub fn verify_cert_with_crls(
+        &mut self,
+        untrusted_crls: Stack<X509Crl>,
+    ) -> Result<bool, ErrorStack> {
+        struct ResetCRLs<'a>(&'a mut X509StoreContextRef);
+
+        impl Drop for ResetCRLs<'_> {
+            fn drop(&mut self) {
+                // SAFETY: the guard exclusively holds the live context.
+                // Null detaches the borrowed stack before its owner drops.
+                unsafe {
+                    ffi::X509_STORE_CTX_set0_crls(self.0.as_ptr(), ptr::null_mut());
+                }
+            }
+        }
+
+        // SAFETY: x509.h borrows the stack for verification. The local
+        // owner outlives the guard which removes the pointer on all exits.
+        // Verification uses the same exclusive context borrow.
+        unsafe {
+            ffi::X509_STORE_CTX_set0_crls(self.as_ptr(), untrusted_crls.as_ptr());
+            let reset = ResetCRLs(self);
+            cvt_n(ffi::X509_verify_cert(reset.0.as_ptr())).map(|n| n != 0)
+        }
     }
 
     /// Set the verify result of the context.
@@ -760,6 +791,20 @@ impl X509Ref {
         unsafe {
             let pkey = cvt_p(ffi::X509_get_pubkey(self.as_ptr()))?;
             Ok(PKey::from_ptr(pkey))
+        }
+    }
+
+    /// Returns the BIT STRING portion of this certificate's public key.
+    #[corresponds(X509_get0_pubkey_bitstr)]
+    #[must_use]
+    pub fn public_key_bitstring(&self) -> &Asn1BitStringRef {
+        // SAFETY: x509.h returns the certificate's SPKI bit string.
+        // Check for null before taking a shared reference. The certificate
+        // owns the immutable field throughout the returned borrow.
+        unsafe {
+            let bitstring = ffi::X509_get0_pubkey_bitstr(self.as_ptr());
+            assert!(!bitstring.is_null());
+            Asn1BitStringRef::from_ptr(bitstring)
         }
     }
 
@@ -2127,4 +2172,10 @@ unsafe fn X509_OBJECT_free(x: *mut ffi::X509_OBJECT) {
 
 unsafe fn get_new_x509_store_ctx_idx(f: ffi::CRYPTO_EX_free) -> c_int {
     ffi::X509_STORE_CTX_get_ex_new_index(0, ptr::null_mut(), ptr::null_mut(), None, f)
+}
+
+impl AsRef<X509ExtensionRef> for X509ExtensionRef {
+    fn as_ref(&self) -> &X509ExtensionRef {
+        self
+    }
 }

@@ -14,6 +14,54 @@ BoringSSL bindings for the Rust programming language and TLS adapters for [tokio
  - tokio TLS adapters: <https://docs.rs/rama-boring-tokio>
  - FFI bindings: <https://docs.rs/rama-boring-sys>
 
+## Migrating to 0.10.0
+
+This sync follows [Cloudflare boring through cc9175c0](https://github.com/cloudflare/boring/compare/bc01bd82...cc9175c0)
+and pins [rama-0.3.7](https://github.com/plabayo/rama-boringssl/releases/tag/rama-0.3.7)
+(Google BoringSSL 0.20261208.0, API 45). Rama also backports the
+[X.509 path length fix](https://github.com/google/boringssl/commit/2f4ec20ed)
+for constraints equal to the maximum value of a native `long`.
+
+### TLS and Rust APIs
+
+- Existing raw ClientHello controls remain available. Use `Tls13CipherList`
+  for native TLS 1.3 preferences. An explicit raw client cipher list still
+  determines the advertised bytes. The legacy `FIPS_202205` policy retains
+  Rama's leading `P256Kyber768Draft00` group on contexts and connections.
+- `SslCipherId` resolves native names for Rama's 3DES and AES-CBC suites.
+  RC4 IDs remain available for wire configuration and debug output only.
+  TLS 1.3 now rejects trailing data in CertificateRequest's
+  `signature_algorithms` extension.
+- If a TCP peer rejects early data, reconnect and decide whether to replay
+  at the application layer. The TCP wrapper has no reset operation.
+- Exhaustive matches on `aead::Algorithm` must handle `Aes128GcmSiv` and
+  `Aes256GcmSiv`. The type parameter for stored values in `ex_data::Index`
+  is now invariant. Setting ex-data panics on allocation failure and drops
+  the value. `verify_mode` preserves unknown flag bits.
+- Use `DsaRef::{p_opt, q_opt, g_opt}` and `EcGroupRef::generator_opt` when
+  parameters may be absent. The original accessors panic on missing values.
+  Use `Asn1StringRef::to_string` in place of deprecated `as_utf8`. Debug
+  formatting uses the new conversion, which preserves embedded NULs.
+- Fallible X.509 certificate, chain, client CA and store setters return an
+  error on buffer-only contexts. `set_default_verify_paths` and
+  `load_verify_locations` also return an error for shared stores.
+  `cert_store_mut` still panics when exclusive access is unavailable.
+
+### Native bindings
+
+Rebuild native libraries and generated bindings together. `BORING_BSSL_NO_LINK`
+requires matching patched headers via `BORING_BSSL_INCLUDE_PATH` or
+`BORING_BSSL_PATH`. On Windows, import unrelated system declarations from
+the platform SDK as the bindings now select OpenSSL headers and `timeval`.
+
+- `ASN1_digest`, `X509_V_FLAG_USE_MTC_DRAFT_PLANTS_07`, `X509V3_CTX_TEST`
+  and `X509V3_set_ctx_test` have been removed.
+- `ASN1_STRING_data` takes and returns const pointers.
+  `X509_PUBKEY_get0_param` takes a const public key. Its outputs are borrowed.
+- `EVP_MAX_MD_BLOCK_SIZE` increases from 136 to 168. Existing Rama NIDs
+  retain their values, so `NID_alg_unsigned` and `NID_rdna_unsigned` are
+  983 and 984 here (979 and 980 upstream). Use the generated constants.
+
 ## Migrating to 0.9.0 and BoringSSL API 45
 
 With default groups, a TLS 1.3 server prefers X25519MLKEM768, then the

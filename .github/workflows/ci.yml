@@ -109,6 +109,7 @@ jobs:
           - arm64-macos
           - x86_64-macos
           - x86_64-mingw
+          - wasm32-emscripten
           - i686-msvc
           - x86_64-msvc
           - x86_64-msvc-crt-static
@@ -202,17 +203,21 @@ jobs:
             target: x86_64-apple-darwin
             rust: stable
             os: macos-latest
+          - thing: wasm32-emscripten
+            target: wasm32-unknown-emscripten
+            rust: stable
+            os: ubuntu-latest
+            check_only: true
+            custom_env:
+              RUSTFLAGS: -Dwarnings -Clink-arg=-sDEFAULT_TO_CXX
+            extra_test_args: -p rama-boring-sys -p rama-boring
           - thing: x86_64-mingw
             target: x86_64-pc-windows-gnu
             rust: stable
             os: windows-latest
-            check_only: true # tests are flaky for unclear reasons
             custom_env:
               CC: gcc
               CXX: g++
-              C_INCLUDE_PATH: "C:\\msys64\\usr\\include"
-              CPLUS_INCLUDE_PATH: "C:\\msys64\\usr\\include"
-              LIBRARY_PATH: "C:\\msys64\\usr\\lib"
             # CI's Windows doesn't have required root certs
             extra_test_args: --workspace --exclude rama-boring-tokio
           - thing: i686-msvc
@@ -312,6 +317,9 @@ jobs:
       - name: Install cargo-zigbuild
         if: contains(matrix.target, 'unknown-linux-musl')
         run: cargo install --version 0.23.2 cargo-zigbuild --locked
+      - name: Setup Emscripten
+        if: matrix.thing == 'wasm32-emscripten'
+        uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
       - name: Build tests
         # We `build` because we want the linker to verify we are cross-compiling correctly for check-only targets.
         run: |

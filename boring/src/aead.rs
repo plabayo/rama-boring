@@ -8,12 +8,20 @@ pub enum Algorithm {
     Aes128Gcm,
     Aes256Gcm,
     ChaCha20Poly1305,
+    /// RFC 8452 AES-128-GCM-SIV.
+    Aes128GcmSiv,
+    /// RFC 8452 AES-256-GCM-SIV.
+    Aes256GcmSiv,
 }
 
 impl Algorithm {
     fn as_ptr(self) -> *const ffi::EVP_AEAD {
+        // SAFETY: aead.h returns immutable process-lifetime descriptors
+        // for each of these parameterless algorithm selectors.
         unsafe {
             match self {
+                Self::Aes128GcmSiv => ffi::EVP_aead_aes_128_gcm_siv(),
+                Self::Aes256GcmSiv => ffi::EVP_aead_aes_256_gcm_siv(),
                 Self::Aes128Gcm => ffi::EVP_aead_aes_128_gcm(),
                 Self::Aes256Gcm => ffi::EVP_aead_aes_256_gcm(),
                 Self::ChaCha20Poly1305 => ffi::EVP_aead_chacha20_poly1305(),
@@ -22,7 +30,7 @@ impl Algorithm {
     }
     pub fn key_len(self) -> usize {
         match self {
-            Self::Aes128Gcm => 16,
+            Self::Aes128Gcm | Self::Aes128GcmSiv => 16,
             _ => 32,
         }
     }
@@ -64,15 +72,20 @@ impl AeadKey {
             return Err(ErrorStack::get());
         };
         let mut len = 0;
+        let data = buffer.as_mut_ptr();
+        // SAFETY: aead.h permits exact input/output overlap. Both pointers
+        // come from the same exclusive slice, with capacity for the input
+        // and 16-byte tag. The initialized key, 12-byte nonce, AAD
+        // and separate length output stay live for the synchronous call.
         unsafe {
             cvt(ffi::EVP_AEAD_CTX_seal(
                 self.0.as_ptr(),
-                buffer.as_mut_ptr(),
+                data,
                 &mut len,
                 buffer.len(),
                 nonce.as_ptr(),
                 nonce.len(),
-                buffer.as_ptr(),
+                data,
                 input_len,
                 aad.as_ptr(),
                 aad.len(),
@@ -89,15 +102,20 @@ impl AeadKey {
         buffer: &'a mut [u8],
     ) -> Result<&'a mut [u8], ErrorStack> {
         let mut len = 0;
+        let data = buffer.as_mut_ptr();
+        // SAFETY: aead.h permits exact input/output overlap. Both pointers
+        // come from the same exclusive slice, with capacity for at most
+        // the ciphertext length. The initialized key, 12-byte nonce, AAD
+        // and separate length output stay live for the synchronous call.
         unsafe {
             cvt(ffi::EVP_AEAD_CTX_open(
                 self.0.as_ptr(),
-                buffer.as_mut_ptr(),
+                data,
                 &mut len,
                 buffer.len(),
                 nonce.as_ptr(),
                 nonce.len(),
-                buffer.as_ptr(),
+                data,
                 buffer.len(),
                 aad.as_ptr(),
                 aad.len(),
@@ -115,6 +133,23 @@ mod tests {
     fn native_vectors_and_authentication_failures() {
         // BoringSSL crypto/cipher/test vectors.
         for (algorithm, key, nonce, plaintext, aad, sealed) in [
+            // RFC 8452, Appendix C.
+            (
+                Algorithm::Aes128GcmSiv,
+                "01000000000000000000000000000000",
+                "030000000000000000000000",
+                "0100000000000000",
+                "",
+                "b5d839330ac7b786578782fff6013b815b287c22493a364c",
+            ),
+            (
+                Algorithm::Aes256GcmSiv,
+                "0100000000000000000000000000000000000000000000000000000000000000",
+                "030000000000000000000000",
+                "0100000000000000",
+                "",
+                "c2ef328e5c71c83b843122130f7364b761e0b97427e3df28",
+            ),
             (
                 Algorithm::Aes128Gcm,
                 "3881e7be1bb3bbcaff20bdb78e5d1b67",

@@ -3,7 +3,7 @@
 
 use super::{
     callbacks, CertificateCompressionAlgorithm, EchGreaseShape, ExtensionType, Ssl, SslContext,
-    SslContextBuilder, SslRef, SESSION_CTX_INDEX,
+    SslContextBuilder, SslRef,
 };
 use crate::{cvt, error::ErrorStack, ffi, stack::StackRef, x509::X509};
 use foreign_types::ForeignTypeRef;
@@ -329,6 +329,12 @@ impl SslEarlyDataReason {
     /// The negotiated ALPS settings differed from the session's.
     pub const ALPS_MISMATCH: Self =
         Self(ffi::ssl_early_data_reason_t::ssl_early_data_alps_mismatch);
+
+    /// Whether the peer accepted early data.
+    #[must_use]
+    pub fn is_accepted(&self) -> bool {
+        *self == Self::ACCEPTED
+    }
 
     /// The native, stable name of this reason.
     #[corresponds(SSL_early_data_reason_string)]
@@ -944,9 +950,4 @@ impl SslRef {
     pub fn ticket_age_skew(&self) -> i32 {
         unsafe { ffi::SSL_get_ticket_age_skew(self.as_ptr()) }
     }
-}
-
-// Resolve the context that registered the callback: routing may change contexts.
-pub(super) fn session_context(ssl: &SslRef) -> Option<&SslContext> {
-    ssl.ex_data(*SESSION_CTX_INDEX)
 }

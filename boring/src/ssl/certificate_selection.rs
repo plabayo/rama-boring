@@ -1,5 +1,5 @@
 use super::{
-    buffer::CryptoBuffer, SelectCertError, Ssl, SslContext, SslContextBuilder, SslRef,
+    CryptoBuffer, SelectCertError, Ssl, SslContext, SslContextBuilder, SslRef,
     SslSignatureAlgorithm,
 };
 use crate::{ex_data::Index, ffi, stack::StackRef, unwind};

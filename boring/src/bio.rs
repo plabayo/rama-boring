@@ -2,8 +2,6 @@ use crate::ffi;
 use crate::ffi::BIO_new_mem_buf;
 use crate::try_int;
 use std::marker::PhantomData;
-use std::ptr;
-use std::slice;
 
 use crate::cvt_p;
 use crate::error::ErrorStack;
@@ -55,13 +53,17 @@ impl MemBio {
     }
 
     pub fn get_buf(&self) -> &[u8] {
-        unsafe {
-            let mut ptr = ptr::null_mut();
-            let len = ffi::BIO_get_mem_data(self.0, &mut ptr);
-            if ptr.is_null() || len < 0 {
-                return &[];
-            }
-            slice::from_raw_parts(ptr.cast_const().cast(), len as usize)
+        let mut data = std::ptr::null();
+        let mut len = 0;
+        // SAFETY: bio.h reads this live memory BIO and sets the two
+        // disjoint outputs to its contiguous initialized contents.
+        if unsafe { ffi::BIO_mem_contents(self.0, &mut data, &mut len) } != 1 {
+            return &[];
         }
+        // SAFETY: the BIO owns the byte range, which cannot be written
+        // or freed during this borrow. The helper handles empty buffers
+        // and the checked length fits in isize.
+        assert!(len <= isize::MAX as usize);
+        unsafe { crate::util::slice_or_empty(data, len) }
     }
 }

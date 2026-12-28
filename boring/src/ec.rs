@@ -177,13 +177,23 @@ impl EcGroupRef {
         unsafe { ffi::EC_GROUP_order_bits(self.as_ptr()) as u32 }
     }
 
-    /// Returns the generator for the given curve as a [`EcPoint`].
-    #[corresponds(EC_GROUP_get0_generator)]
+    /// Returns the generator, panicking if the group has none.
+    /// Use [`Self::generator_opt`] for groups under construction.
     #[must_use]
     pub fn generator(&self) -> &EcPointRef {
+        self.generator_opt().expect("group has no generator")
+    }
+
+    /// Returns the generator if the group has one.
+    #[corresponds(EC_GROUP_get0_generator)]
+    #[must_use]
+    pub fn generator_opt(&self) -> Option<&EcPointRef> {
+        // SAFETY: ec.h reads this live group and returns null or its
+        // immutable EC_POINT. The checked point stays owned by the group
+        // throughout the shared borrow and is never accessed mutably here.
         unsafe {
             let ptr = ffi::EC_GROUP_get0_generator(self.as_ptr());
-            EcPointRef::from_ptr(ptr as *mut _)
+            (!ptr.is_null()).then(|| EcPointRef::from_ptr(ptr.cast_mut()))
         }
     }
 
@@ -837,6 +847,19 @@ mod test {
     }
 
     #[test]
+    fn invert() {
+        let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
+        let key = EcKey::generate(&group).unwrap();
+        let mut point = key.public_key().to_owned(&group).unwrap();
+        let mut ctx = BigNumContext::new().unwrap();
+
+        point.invert(&group, &ctx).unwrap();
+        point.invert(&group, &ctx).unwrap();
+
+        assert!(point.eq(&group, key.public_key(), &mut ctx).unwrap());
+    }
+
+    #[test]
     fn mul_generator() {
         let group = EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap();
         let key = EcKey::generate(&group).unwrap();
@@ -846,6 +869,38 @@ mod test {
             .mul_generator(&group, key.private_key(), &mut ctx)
             .unwrap();
         assert!(public_key.eq(&group, key.public_key(), &mut ctx).unwrap());
+    }
+
+    #[test]
+    fn generator_opt_handles_group_without_generator() {
+        let p = BigNum::from_hex_str(
+            "FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF",
+        )
+        .unwrap();
+        let a = BigNum::from_hex_str(
+            "FFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFC",
+        )
+        .unwrap();
+        let b = BigNum::from_hex_str(
+            "5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B",
+        )
+        .unwrap();
+        // SAFETY: ec.h copies the three live input numbers, accepts
+        // null scratch space and transfers a fresh group on success.
+        // cvt_p rejects null before ownership passes to EcGroup.
+        let group = unsafe {
+            EcGroup::from_ptr(
+                cvt_p(ffi::EC_GROUP_new_curve_GFp(
+                    p.as_ptr(),
+                    a.as_ptr(),
+                    b.as_ptr(),
+                    ptr::null_mut(),
+                ))
+                .unwrap(),
+            )
+        };
+
+        assert!(group.generator_opt().is_none());
     }
 
     #[test]

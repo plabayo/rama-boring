@@ -184,3 +184,36 @@ fn session_cache_size() {
     let ctx = ctx.build();
     assert_eq!(ctx.session_cache_size(), 1234);
 }
+
+#[test]
+fn raw_ssl_keeps_session_callbacks_across_context_switches() {
+    use foreign_types::{ForeignType, ForeignTypeRef};
+    use std::{io::Read, sync::Arc};
+
+    for switches in [0, 2] {
+        let server = Server::builder().build();
+        let called = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&called);
+        let mut initial = SslContext::builder(SslMethod::tls()).unwrap();
+        initial.set_session_cache_mode(SslSessionCacheMode::CLIENT);
+        initial.set_new_session_callback(move |_, _| flag.store(true, Ordering::SeqCst));
+        let initial = initial.build();
+        // SAFETY: SSL_new borrows a live, initialized context and returns
+        // an owned reference on success. Check for null before adopting it.
+        let mut ssl = unsafe {
+            let ptr = crate::ffi::SSL_new(initial.as_ptr());
+            assert!(!ptr.is_null());
+            Ssl::from_ptr(ptr)
+        };
+        for _ in 0..switches {
+            let replacement = SslContext::builder(SslMethod::tls()).unwrap().build();
+            ssl.set_ssl_context(&replacement).unwrap();
+            assert_eq!(ssl.ssl_context().as_ptr(), replacement.as_ptr());
+            assert_eq!(ssl.session_context().as_ptr(), initial.as_ptr());
+        }
+        drop(initial);
+        let mut stream = ssl.connect(server.connect_tcp()).unwrap();
+        stream.read_exact(&mut [0]).unwrap();
+        assert!(called.load(Ordering::SeqCst));
+    }
+}

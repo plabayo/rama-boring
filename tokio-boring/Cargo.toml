@@ -9,7 +9,6 @@ authors = [
 license = "MIT OR Apache-2.0"
 edition = { workspace = true }
 repository = { workspace = true }
-homepage = "https://github.com/plabayo/rama-boring"
 documentation = "https://docs.rs/rama-boring-tokio"
 description = """
 An implementation of SSL streams for Tokio backed by BoringSSL in function of Rama

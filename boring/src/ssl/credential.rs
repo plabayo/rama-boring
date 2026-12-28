@@ -1,4 +1,5 @@
-use super::{buffer::CryptoBuffer, Ssl, SslContext, SslContextRef, SslRef, SslSignatureAlgorithm};
+use super::{CryptoBuffer, Ssl, SslContext, SslContextRef, SslRef, SslSignatureAlgorithm};
+use crate::crypto_buffer::CryptoBufferRef;
 use crate::error::ErrorStack;
 use crate::ex_data::Index;
 use crate::pkey::{PKeyRef, Private};
@@ -11,7 +12,7 @@ use foreign_types::{ForeignType, ForeignTypeRef};
 use openssl_macros::corresponds;
 use std::any::TypeId;
 use std::collections::HashMap;
-use std::ffi::{c_int, c_void};
+use std::ffi::c_int;
 use std::mem;
 use std::ptr;
 use std::sync::{LazyLock, Mutex};
@@ -178,10 +179,9 @@ impl SslCredentialRef {
             return Some(mem::replace(old, data));
         }
 
-        unsafe {
-            let data = Box::into_raw(Box::new(data)) as *mut c_void;
-            ffi::SSL_CREDENTIAL_set_ex_data(self.as_ptr(), index.as_raw(), data);
-        }
+        // SAFETY: this exclusive SSL_CREDENTIAL has no value in the typed
+        // slot yet. Its registered destructor owns Box<T> on success.
+        unsafe { crate::ex_data::set_boxed(self, ffi::SSL_CREDENTIAL_set_ex_data, index, data) }
 
         None
     }
@@ -194,6 +194,45 @@ impl SslCredentialRef {
 pub struct SslCredentialBuilder(SslCredential);
 
 impl SslCredentialBuilder {
+    pub(super) fn as_ptr(&self) -> *mut ffi::SSL_CREDENTIAL {
+        self.0.as_ptr()
+    }
+
+    /// Sets a certificate chain from DER buffers, leaf first.
+    pub fn set_cert_chain(&mut self, buffers: &[CryptoBuffer]) -> Result<(), ErrorStack> {
+        // A single leaf needs no heap allocation for the pointer array.
+        let leaf;
+        let chain;
+        let pointers = if let [cert] = buffers {
+            leaf = cert.as_ptr();
+            std::slice::from_ref(&leaf)
+        } else {
+            chain = buffers.iter().map(|b| b.as_ptr()).collect::<Vec<_>>();
+            chain.as_slice()
+        };
+        // SAFETY: ssl.h reads exactly pointers.len() live handles. It
+        // takes its own references and never keeps the temporary array.
+        unsafe {
+            cvt(ffi::SSL_CREDENTIAL_set1_cert_chain(
+                self.as_ptr(),
+                pointers.as_ptr(),
+                pointers.len(),
+            ))
+        }
+    }
+
+    /// Overrides the session ID context for this credential.
+    pub fn set_session_id_context(&mut self, id: &[u8]) -> Result<(), ErrorStack> {
+        // SAFETY: ssl.h copies this slice before the exclusive call returns.
+        unsafe {
+            cvt(ffi::SSL_CREDENTIAL_set1_session_id_context(
+                self.as_ptr(),
+                id.as_ptr(),
+                id.len(),
+            ))
+        }
+    }
+
     /// Whether the required certificate and private key material is configured.
     #[must_use]
     pub fn is_complete(&self) -> bool {
@@ -213,16 +252,9 @@ impl SslCredentialBuilder {
     {
         let buffers: Vec<_> = certificates
             .into_iter()
-            .map(|cert| CryptoBuffer::new(&cert.as_ref().to_der()?))
+            .map(|cert| CryptoBuffer::copy_from_slice(&cert.as_ref().to_der()?))
             .collect::<Result<_, ErrorStack>>()?;
-        let pointers: Vec<_> = buffers.iter().map(|b| b.as_ptr()).collect();
-        unsafe {
-            cvt(ffi::SSL_CREDENTIAL_set1_cert_chain(
-                self.0.as_ptr(),
-                pointers.as_ptr(),
-                pointers.len(),
-            ))
-        }
+        self.set_cert_chain(&buffers)
     }
 
     /// Sets signing algorithm preferences for this credential's private key.
@@ -300,7 +332,7 @@ impl SslCredentialBuilder {
     /// may already have been applied; discard or reconfigure the builder.
     #[corresponds(SSL_CREDENTIAL_set1_certificate_properties)]
     pub fn set_certificate_properties(&mut self, properties: &[u8]) -> Result<(), ErrorStack> {
-        let buffer = CryptoBuffer::new(properties)?;
+        let buffer = CryptoBuffer::copy_from_slice(properties)?;
         unsafe {
             cvt(ffi::SSL_CREDENTIAL_set1_certificate_properties(
                 self.0.as_ptr(),
@@ -312,7 +344,18 @@ impl SslCredentialBuilder {
     /// Sets the stapled OCSP response for this credential, copying the bytes.
     #[corresponds(SSL_CREDENTIAL_set1_ocsp_response)]
     pub fn set_ocsp_response(&mut self, response: &[u8]) -> Result<(), ErrorStack> {
-        let buffer = CryptoBuffer::new(response)?;
+        let buffer = CryptoBuffer::copy_from_slice(response)?;
+        self.set_buffered_ocsp_response(&buffer)
+    }
+
+    /// Shares a stapled OCSP response without copying its contents.
+    #[corresponds(SSL_CREDENTIAL_set1_ocsp_response)]
+    pub fn set_buffered_ocsp_response(
+        &mut self,
+        buffer: &CryptoBufferRef,
+    ) -> Result<(), ErrorStack> {
+        // SAFETY: ssl.h's set1 retains its own reference to this live,
+        // immutable buffer on success. The builder owns the credential.
         unsafe {
             cvt(ffi::SSL_CREDENTIAL_set1_ocsp_response(
                 self.0.as_ptr(),
@@ -325,7 +368,7 @@ impl SslCredentialBuilder {
     /// Includes the outer u16 length and each SCT's u16 length; bytes are copied.
     #[corresponds(SSL_CREDENTIAL_set1_signed_cert_timestamp_list)]
     pub fn set_signed_cert_timestamp_list(&mut self, timestamps: &[u8]) -> Result<(), ErrorStack> {
-        let buffer = CryptoBuffer::new(timestamps)?;
+        let buffer = CryptoBuffer::copy_from_slice(timestamps)?;
         unsafe {
             cvt(ffi::SSL_CREDENTIAL_set1_signed_cert_timestamp_list(
                 self.0.as_ptr(),

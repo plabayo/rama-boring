@@ -1,0 +1,33 @@
+diff --git a/crypto/x509/x509_test.cc b/crypto/x509/x509_test.cc
+index 3fd009d93..a6849aabe 100644
+--- a/crypto/x509/x509_test.cc
++++ b/crypto/x509/x509_test.cc
+@@ -12148,6 +12148,15 @@ TEST_P(X509VerifyTest, PathLenConstraint) {
+                           {/*self_issued=*/true, /*pathlen=*/1},
+                           {/*self_issued=*/false, /*pathlen=*/1},
+                           {/*self_issued=*/true, /*pathlen=*/1}}));
++
++  // Large path length constraints (including LONG_MAX) must not overflow when
++  // checked.
++  EXPECT_EQ(X509_V_OK, verify_chain({{/*self_issued=*/false, /*pathlen=*/0},
++                                     {/*self_issued=*/false, /*pathlen=*/0},
++                                     {/*self_issued=*/false,
++                                      /*pathlen=*/LONG_MAX},
++                                     {/*self_issued=*/true,
++                                      /*pathlen=*/LONG_MAX}}));
+ }
+ 
+ // Non-DER UTCTimes with timezone offsets are rejected in CRLs.
+diff --git a/crypto/x509/x509_vfy.cc b/crypto/x509/x509_vfy.cc
+index 36f2bb1ed..95750c10d 100644
+--- a/crypto/x509/x509_vfy.cc
++++ b/crypto/x509/x509_vfy.cc
+@@ -194,7 +194,7 @@ int check_chain_extensions(X509_STORE_CTX *ctx) {
+     //
+     // Note that path lengths of self-issued certificates still have to be
+     // considered - they are just not counted as part of the path length!
+-    if (i > 1 && x->ex_pathlen != -1 && plen > x->ex_pathlen + 1) {
++    if (i > 1 && x->ex_pathlen != -1 && plen - 1 > x->ex_pathlen) {
+       ctx->error = X509_V_ERR_PATH_LENGTH_EXCEEDED;
+       if (!call_verify_cb_at_depth(0, ctx, i)) {
+         return 0;

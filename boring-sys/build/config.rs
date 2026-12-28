@@ -18,6 +18,7 @@ pub(crate) struct Env {
     pub(crate) path: Option<PathBuf>,
     pub(crate) include_path: Option<PathBuf>,
     pub(crate) source_path: Option<PathBuf>,
+    pub(crate) no_link: bool,
     pub(crate) assume_patched: bool,
     pub(crate) warnings_as_errors: bool,
     pub(crate) sysroot: Option<PathBuf>,
@@ -70,7 +71,10 @@ impl Config {
     }
 
     fn check_feature_compatibility(&self) {
-        let is_precompiled_native_lib = self.env.path.is_some();
+        let is_precompiled_native_lib = self.env.path.is_some() || self.env.no_link;
+        if self.env.no_link && self.env.include_path.is_none() && self.env.path.is_none() {
+            panic!("BORING_BSSL_NO_LINK requires matching patched headers via BORING_BSSL_INCLUDE_PATH or BORING_BSSL_PATH");
+        }
         let is_external_native_lib_source =
             !is_precompiled_native_lib && self.env.source_path.is_none();
 
@@ -117,6 +121,7 @@ impl Env {
             path: boringssl_var("BORING_BSSL_PATH").map(PathBuf::from),
             include_path: boringssl_var("BORING_BSSL_INCLUDE_PATH").map(PathBuf::from),
             source_path: boringssl_var("BORING_BSSL_SOURCE_PATH").map(PathBuf::from),
+            no_link: boringssl_var("BORING_BSSL_NO_LINK").is_some_and(|v| !v.is_empty()),
             assume_patched: boringssl_var("BORING_BSSL_ASSUME_PATCHED")
                 .is_some_and(|v| !v.is_empty()),
             warnings_as_errors: match boringssl_var("BORING_BSSL_WARNINGS_AS_ERRORS") {

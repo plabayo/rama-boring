@@ -19,7 +19,8 @@ fn should_use_cmake_cross_compilation(config: &Config) -> bool {
     }
 
     match config.target_os.as_str() {
-        "macos" | "ios" => {
+        "emscripten" => false,
+        "macos" | "ios" | "tvos" => {
             // Cross-compiling for Apple platforms on macOS is supported using the normal Xcode
             // tools, along with the settings from `cmake_params_apple`.
             !config.host.ends_with("-darwin")
@@ -54,69 +55,41 @@ fn cmake_params_android(config: &Config) -> &'static [(&'static str, &'static st
     &[]
 }
 
-const CMAKE_PARAMS_APPLE: &[(&str, &[(&str, &str)])] = &[
-    // iOS
-    (
-        "aarch64-apple-ios",
-        &[
-            ("CMAKE_OSX_ARCHITECTURES", "arm64"),
-            ("CMAKE_OSX_SYSROOT", "iphoneos"),
-            ("CMAKE_MACOSX_BUNDLE", "OFF"),
-        ],
-    ),
-    (
-        "aarch64-apple-ios-sim",
-        &[
-            ("CMAKE_OSX_ARCHITECTURES", "arm64"),
-            ("CMAKE_OSX_SYSROOT", "iphonesimulator"),
-            ("CMAKE_MACOSX_BUNDLE", "OFF"),
-        ],
-    ),
-    (
-        "x86_64-apple-ios",
-        &[
-            ("CMAKE_OSX_ARCHITECTURES", "x86_64"),
-            ("CMAKE_OSX_SYSROOT", "iphonesimulator"),
-            ("CMAKE_MACOSX_BUNDLE", "OFF"),
-        ],
-    ),
-    // macOS
-    (
-        "aarch64-apple-darwin",
-        &[
-            ("CMAKE_OSX_ARCHITECTURES", "arm64"),
-            ("CMAKE_OSX_SYSROOT", "macosx"),
-        ],
-    ),
-    (
-        "x86_64-apple-darwin",
-        &[
-            ("CMAKE_OSX_ARCHITECTURES", "x86_64"),
-            ("CMAKE_OSX_SYSROOT", "macosx"),
-        ],
-    ),
-];
-
-fn cmake_params_apple(config: &Config) -> &'static [(&'static str, &'static str)] {
-    for (next_target, params) in CMAKE_PARAMS_APPLE {
-        if *next_target == config.target {
-            return params;
-        }
+fn cmake_params_apple(config: &Config) -> Vec<(&'static str, &'static str)> {
+    let mut params = vec![
+        ("CMAKE_OSX_ARCHITECTURES", get_apple_arch(config)),
+        ("CMAKE_OSX_SYSROOT", get_apple_sdk_name(config)),
+    ];
+    if config.target_os != "macos" {
+        params.push(("CMAKE_MACOSX_BUNDLE", "OFF"));
     }
-    &[]
+    params
+}
+
+fn get_apple_arch(config: &Config) -> &'static str {
+    // Rust reports `target_arch = "aarch64"` for arm64e targets, so use the
+    // architecture from the target triple to preserve arm64e for CMake.
+    match config.target.split('-').next().unwrap_or_default() {
+        "aarch64" => "arm64",
+        "arm64e" => "arm64e",
+        "x86_64" => "x86_64",
+        _ => panic!("unsupported Apple target architecture: {}", config.target),
+    }
 }
 
 fn get_apple_sdk_name(config: &Config) -> &'static str {
-    for (name, value) in cmake_params_apple(config) {
-        if *name == "CMAKE_OSX_SYSROOT" {
-            return value;
-        }
+    if config.target.ends_with("-macabi") {
+        panic!("unsupported Mac Catalyst target: {}", config.target);
     }
-
-    panic!(
-        "cannot find SDK for {} in CMAKE_PARAMS_APPLE",
-        config.target
-    );
+    let simulator = config.target.ends_with("-sim") || config.target_arch == "x86_64";
+    match (config.target_os.as_str(), simulator) {
+        ("macos", _) => "macosx",
+        ("ios", true) => "iphonesimulator",
+        ("ios", false) => "iphoneos",
+        ("tvos", true) => "appletvsimulator",
+        ("tvos", false) => "appletvos",
+        _ => panic!("cannot determine Apple SDK for {}", config.target),
+    }
 }
 
 /// Returns an absolute path to the BoringSSL source.
@@ -213,7 +186,7 @@ fn build_prefix(config: &Config) -> Option<String> {
     if config.env.docs_rs {
         return None;
     }
-    if config.env.path.is_some() {
+    if config.env.no_link || config.env.path.is_some() {
         return None;
     }
 
@@ -230,6 +203,7 @@ fn build_prefix(config: &Config) -> Option<String> {
 fn get_boringssl_cmake_config(config: &Config) -> cmake::Config {
     let src_path = get_boringssl_source_path(config);
     let mut boringssl_cmake = cmake::Config::new(src_path);
+    boringssl_cmake.define("BUILD_TESTING", "OFF");
     boringssl_cmake.define(
         "BORINGSSL_WARNINGS_AS_ERRORS",
         if config.env.warnings_as_errors {
@@ -303,8 +277,7 @@ fn get_boringssl_cmake_config(config: &Config) -> cmake::Config {
                 boringssl_cmake.define(name, value);
             }
             let toolchain_file = android_ndk_home.join("build/cmake/android.toolchain.cmake");
-            let toolchain_file = toolchain_file.to_str().unwrap();
-            eprintln!("android toolchain={toolchain_file}");
+            eprintln!("android toolchain={}", toolchain_file.display());
             boringssl_cmake.define("CMAKE_TOOLCHAIN_FILE", toolchain_file);
 
             // 21 is the minimum level tested. You can give higher value.
@@ -312,34 +285,14 @@ fn get_boringssl_cmake_config(config: &Config) -> cmake::Config {
             boringssl_cmake.define("CMAKE_ANDROID_STL_TYPE", "c++_shared");
         }
 
-        "macos" => {
+        "macos" | "ios" | "tvos" => {
             for (name, value) in cmake_params_apple(config) {
-                eprintln!("macos arch={} add {}={}", config.target_arch, name, value);
                 boringssl_cmake.define(name, value);
             }
         }
-
-        "ios" => {
-            for (name, value) in cmake_params_apple(config) {
-                eprintln!("ios arch={} add {}={}", config.target_arch, name, value);
-                boringssl_cmake.define(name, value);
-            }
-
-            // Bitcode is always on.
-            let bitcode_cflag = "-fembed-bitcode";
-
-            // Hack for Xcode 10.1.
-            let target_cflag = if config.target_arch == "x86_64" {
-                "-target x86_64-apple-ios-simulator"
-            } else {
-                ""
-            };
-
-            let cflag = format!("{bitcode_cflag} {target_cflag}");
-            boringssl_cmake.define("CMAKE_ASM_FLAGS", &cflag);
-            boringssl_cmake.cflag(&cflag);
+        "emscripten" => {
+            boringssl_cmake.define("OPENSSL_NO_ASM", "YES");
         }
-
         "windows" => {
             // Keep cmake-rs from appending its own processor spelling for
             // cross builds, and CMake from replacing it with the host CPU.
@@ -530,7 +483,7 @@ fn get_extra_clang_args_for_bindgen(config: &Config) -> Vec<String> {
     // Add platform-specific parameters.
     #[allow(clippy::single_match)]
     match &*config.target_os {
-        "ios" | "macos" => {
+        "ios" | "macos" | "tvos" => {
             // When cross-compiling for Apple targets, tell bindgen to use SDK sysroot,
             // and *don't* use system headers of the host macOS.
             let sdk = get_apple_sdk_name(config);
@@ -544,6 +497,47 @@ fn get_extra_clang_args_for_bindgen(config: &Config) -> Vec<String> {
                 Err(e) => {
                     println!("cargo:warning={e}");
                     // Uh... let's try anyway, I guess?
+                }
+            }
+        }
+        "emscripten" => {
+            // BoringSSL's OPENSSL_EXPORT is empty for static builds, while Emscripten's clang
+            // defaults to hidden symbol visibility. Without -fvisibility=default, libclang
+            // treats BoringSSL declarations as hidden and bindgen omits them.
+            params.push("-fvisibility=default".to_string());
+            println!("cargo:rerun-if-env-changed=EM_CACHE");
+            println!("cargo:rerun-if-env-changed=EM_CONFIG");
+            let em_config = if cfg!(windows) {
+                "em-config.bat"
+            } else {
+                "em-config"
+            };
+            match run_command(Command::new(em_config).arg("CACHE")) {
+                Ok(output) => {
+                    let cache = std::str::from_utf8(&output.stdout)
+                        .expect("em-config CACHE output")
+                        .trim();
+                    let sysroot = PathBuf::from(cache).join("sysroot");
+                    if sysroot.is_dir() {
+                        params.push(format!("--sysroot={}", sysroot.display()));
+                        for subdir in ["include/wasm32-emscripten", "include"] {
+                            let inc = sysroot.join(subdir);
+                            if inc.is_dir() {
+                                params.push("-isystem".to_string());
+                                params.push(inc.display().to_string());
+                            }
+                        }
+                    } else {
+                        println!(
+                            "cargo:warning=Emscripten sysroot not found at {}",
+                            sysroot.display()
+                        );
+                    }
+                }
+                Err(e) => {
+                    println!(
+                        "cargo:warning=failed to query Emscripten cache via `{em_config} CACHE`: {e}"
+                    );
                 }
             }
         }
@@ -576,7 +570,7 @@ fn get_extra_clang_args_for_bindgen(config: &Config) -> Vec<String> {
 }
 
 fn ensure_patches_applied(config: &Config) -> io::Result<()> {
-    if config.env.assume_patched || config.env.path.is_some() {
+    if config.env.assume_patched || config.env.path.is_some() || config.env.no_link {
         println!(
             "cargo:warning=skipping git patches application, provided\
             native BoringSSL is expected to have the patches included"
@@ -585,15 +579,7 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
     }
 
     let mut lock_file = LockFile::open(&config.out_dir.join(".patch_lock"))?;
-    let src_path = get_boringssl_source_path(config);
-    let has_git = src_path.join(".git").exists();
-
     lock_file.lock()?;
-
-    // NOTE: init git in the copied files, so we can apply patches
-    if !has_git {
-        run_command(git_command().arg("init").current_dir(src_path))?;
-    }
 
     // We dont feature gate these changes as we rely on them in a lot of places.
     println!("cargo:info=applying rama tls patch");
@@ -611,7 +597,8 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
     apply_patch(config, "rama_config_query.patch")?;
     apply_patch(config, "rama_api_compat.patch")?;
     apply_patch(config, "rama_server_groups.patch")?;
-    apply_patch(config, "rama_gcc_keccak.patch")?;
+    // google/boringssl@2f4ec20ed, remove on the next pin that includes it.
+    apply_patch(config, "rama_x509_pathlen.patch")?;
 
     Ok(())
 }
@@ -628,20 +615,36 @@ fn apply_patch(config: &Config, patch_name: &str) -> io::Result<()> {
     #[cfg(target_os = "windows")]
     let cmd_path = config.manifest_dir.join("patches").join(patch_name);
 
-    let mut args = vec!["apply", "-v", "--whitespace=fix"];
+    match apply_patch_with_git(src_path, &cmd_path, config.is_bazel) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            apply_patch_with_patch(src_path, &cmd_path, config.is_bazel)
+        }
+        res => res,
+    }
+}
 
-    // non-bazel versions of BoringSSL have no src/ dir
-    if config.is_bazel {
-        args.push("-p2");
+fn apply_patch_with_git(src_path: &Path, patch_path: &Path, is_bazel: bool) -> io::Result<()> {
+    if !src_path.join(".git").exists() {
+        run_command(git_command().arg("init").current_dir(src_path))?;
     }
 
-    run_command(
-        git_command()
-            .args(&args)
-            .arg(cmd_path)
-            .current_dir(src_path),
-    )?;
+    let mut command = git_command();
+    command.args(["apply", "-v", "--whitespace=fix"]);
+    if is_bazel {
+        command.arg("-p2");
+    }
+    command.arg(patch_path).current_dir(src_path);
+    run_command(&mut command)?;
+    Ok(())
+}
 
+fn apply_patch_with_patch(src_path: &Path, patch_path: &Path, is_bazel: bool) -> io::Result<()> {
+    let mut command = Command::new("patch");
+    command
+        .args(["-f", "-F", "0"])
+        .arg(if is_bazel { "-p2" } else { "-p1" });
+    command.arg("-i").arg(patch_path).current_dir(src_path);
+    run_command(&mut command)?;
     Ok(())
 }
 
@@ -761,7 +764,9 @@ fn get_cpp_runtime_libs(config: &Config) -> Vec<String> {
     }
 
     match &*config.target_os {
-        "macos" | "ios" | "freebsd" | "openbsd" | "android" => vec!["c++".to_owned()],
+        "macos" | "ios" | "tvos" | "emscripten" | "freebsd" | "openbsd" | "android" => {
+            vec!["c++".to_owned()]
+        }
         _ if env::var_os("CARGO_CFG_UNIX").is_some() || target.contains("-gnu") => {
             vec!["stdc++".to_owned()]
         }
@@ -776,7 +781,7 @@ fn main() {
         config.manifest_dir.join("patches").display()
     );
     ensure_patches_applied(&config).unwrap();
-    if !config.env.docs_rs {
+    if !config.env.docs_rs && !config.env.no_link {
         emit_link_directives(&config);
     }
     generate_bindings(&config);
@@ -918,12 +923,31 @@ fn generate_bindings(config: &Config) {
         "rc4.h",
         "ripemd.h",
         "siphash.h",
+        "slhdsa.h",
         "srtp.h",
         "trust_token.h",
         "x509v3.h",
     ];
     for header in &headers {
         builder = builder.header(include_path.join("openssl").join(header).to_str().unwrap());
+    }
+
+    if config.target_os == "windows" {
+        // BoringSSL only forward-declares `struct timeval` on Windows to avoid including the
+        // macro-heavy Windows headers in its public headers. Include its definition after the
+        // BoringSSL headers. A type allowlist alone suppresses all other declarations,
+        // so explicitly retain the whole OpenSSL header tree while filtering unrelated
+        // Windows SDK declarations. Use Winsock for MSVC and gnullvm.
+        let header = if config.target.ends_with("-gnu") {
+            // MinGW-w64 uses this shared definition from winsock.h, winsock2.h, and time.h.
+            "#include <_timeval.h>"
+        } else {
+            "#include <winsock2.h>"
+        };
+        builder = builder
+            .header_contents("boring_sys_windows.h", header)
+            .allowlist_file(r".*[/\\]include[/\\]openssl[/\\].*")
+            .allowlist_type("^timeval$");
     }
 
     let bindings = builder.generate().expect("Unable to generate bindings");

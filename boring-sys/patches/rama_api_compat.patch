@@ -2,9 +2,9 @@ diff --git a/include/openssl/sha.h b/include/openssl/sha.h
 index da94386f..58d7325d 100644
 --- a/include/openssl/sha.h
 +++ b/include/openssl/sha.h
-@@ -73,6 +73,10 @@ OPENSSL_EXPORT int SHA1_Update(SHA_CTX* sha, const void* data, size_t len);
+@@ -73,6 +73,10 @@ OPENSSL_EXPORT int SHA1_Update(SHA_CTX *sha, const void *data, size_t len);
  // returns one.
- OPENSSL_EXPORT int SHA1_Final(uint8_t out[SHA_DIGEST_LENGTH], SHA_CTX* sha);
+ OPENSSL_EXPORT int SHA1_Final(uint8_t out[SHA_DIGEST_LENGTH], SHA_CTX *sha);
  
 +// RAMA_SHA1 is the addressable Rust FFI entry point for SHA1.
 +OPENSSL_EXPORT uint8_t *RAMA_SHA1(const uint8_t *data, size_t len,

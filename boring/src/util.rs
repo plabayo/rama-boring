@@ -165,3 +165,55 @@ pub trait ForeignTypeRefExt: ForeignTypeRef {
     }
 }
 impl<FT: ForeignTypeRef> ForeignTypeRefExt for FT {}
+
+use std::fmt;
+/// Formats bytes as an escaped byte string.
+pub(crate) struct DebugBytes<'a>(&'a [u8]);
+
+impl<'a> DebugBytes<'a> {
+    pub(crate) fn new(bytes: &'a [u8]) -> Self {
+        Self(bytes)
+    }
+}
+
+impl fmt::Debug for DebugBytes<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "b\"{}\"", self.0.escape_ascii())
+    }
+}
+
+use std::sync::{Mutex, OnceLock};
+
+pub(crate) struct FallibleOnceLock<T> {
+    cell: OnceLock<T>,
+    init_lock: Mutex<()>,
+}
+
+impl<T> FallibleOnceLock<T> {
+    pub(crate) const fn new() -> Self {
+        Self {
+            cell: OnceLock::new(),
+            init_lock: Mutex::new(()),
+        }
+    }
+
+    // TODO: Use `OnceLock::get_or_try_init` once it is stable at the MSRV.
+    // https://github.com/rust-lang/rust/issues/109737
+    pub(crate) fn get_or_try_init<E>(&self, init: impl FnOnce() -> Result<T, E>) -> Result<&T, E> {
+        if let Some(value) = self.cell.get() {
+            return Ok(value);
+        }
+
+        let _guard = self
+            .init_lock
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if let Some(value) = self.cell.get() {
+            return Ok(value);
+        }
+
+        let value = init()?;
+        assert!(self.cell.set(value).is_ok());
+        Ok(self.cell.get().unwrap())
+    }
+}

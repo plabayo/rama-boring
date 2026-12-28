@@ -72,6 +72,12 @@ pub enum Private {}
 pub struct Id(c_int);
 
 impl Id {
+    pub const ML_DSA_44: Id = Id(ffi::EVP_PKEY_ML_DSA_44);
+    pub const ML_DSA_65: Id = Id(ffi::EVP_PKEY_ML_DSA_65);
+    pub const ML_DSA_87: Id = Id(ffi::EVP_PKEY_ML_DSA_87);
+    pub const ML_KEM_768: Id = Id(ffi::EVP_PKEY_ML_KEM_768);
+    pub const ML_KEM_1024: Id = Id(ffi::EVP_PKEY_ML_KEM_1024);
+    pub const XWING: Id = Id(ffi::EVP_PKEY_XWING);
     pub const RSA: Id = Id(ffi::EVP_PKEY_RSA);
     pub const RSAPSS: Id = Id(ffi::EVP_PKEY_RSA_PSS);
     pub const DSA: Id = Id(ffi::EVP_PKEY_DSA);

@@ -1525,3 +1525,29 @@ fn legacy_extensions_interoperate_with_openssl() {
     }
     assert!(server.0.wait().unwrap().success());
 }
+
+#[test]
+fn historical_policy_groups_match_on_context_and_connection() {
+    use crate::ssl::CompliancePolicy;
+    let policy = CompliancePolicy::FIPS_202205;
+    let ctx_client = client(|ctx| ctx.set_compliance_policy(policy).unwrap());
+    let mut ssl_client = client(|_| {});
+    ssl_client.set_raw_supported_groups(&[X25519]).unwrap();
+    ssl_client.set_compliance_policy(policy).unwrap();
+    for client in [ctx_client, ssl_client] {
+        let (hellos, _) = hellos_of(client, Ssl::new(&server()).unwrap());
+        assert_eq!(hellos[0].groups(), [0xfe32, P256, P384]);
+    }
+}
+
+#[test]
+fn raw_client_ciphers_and_native_tls13_preferences_are_independent() {
+    use crate::ssl::{SslCipherId, Tls13CipherList};
+    let native = Tls13CipherList::new(&[&[SslCipherId::AES_128_GCM_SHA256]]);
+    let mut ssl = client(|ctx| ctx.set_tls13_cipher_list(&native).unwrap());
+    let raw = [0x1302, 0x1301, 0xc02b];
+    ssl.set_raw_cipher_list(&raw).unwrap();
+    ssl.set_tls13_cipher_list(&native).unwrap();
+    let (hellos, _) = hellos_of(ssl, Ssl::new(&server()).unwrap());
+    assert_eq!(hellos[0].ciphers, raw);
+}

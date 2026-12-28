@@ -240,3 +240,24 @@ fn multi_certificate_chains_are_retained_and_replacement_removes_old_entries() {
         assert_eq!(actual, expected);
     }
 }
+
+#[test]
+fn credential_retains_buffered_inputs() {
+    use crate::{crypto_buffer::CryptoBuffer, ssl::BufferedSctList};
+
+    let mut builder = SslCredential::builder().unwrap();
+    let cert = X509::from_pem(super::CERT).unwrap();
+    let buffer = CryptoBuffer::copy_from_slice(&cert.to_der().unwrap()).unwrap();
+    builder.set_cert_chain(&[buffer]).unwrap();
+    builder.set_session_id_context(b"rama").unwrap();
+    assert!(builder.set_session_id_context(&[0; 33]).is_err());
+    builder
+        .set_buffered_ocsp_response(&CryptoBuffer::copy_from_slice(b"ocsp").unwrap())
+        .unwrap();
+    builder
+        .set_buffered_signed_cert_timestamp_list(&BufferedSctList::new(&[b"sct"]).unwrap())
+        .unwrap();
+    let key = PKey::private_key_from_pem(include_bytes!("../../../test/key.pem")).unwrap();
+    builder.set_private_key(&key).unwrap();
+    assert!(builder.build().is_complete());
+}

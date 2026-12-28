@@ -1,5 +1,5 @@
 diff --git a/build.json b/build.json
-index e481ecdf2..aded44da8 100644
+index 73c637a73..05cd40d94 100644
 --- a/build.json
 +++ b/build.json
 @@ -394,6 +394,8 @@
@@ -2470,15 +2470,15 @@ index 000000000..c951f8ac8
 +
 +#include "kyber.cc"
 diff --git a/crypto/obj/obj_dat.h b/crypto/obj/obj_dat.h
-index 0e7d4c2d..cff69a88 100644
+index 972123587..3654b1e78 100644
 --- a/crypto/obj/obj_dat.h
 +++ b/crypto/obj/obj_dat.h
 @@ -16,7 +16,7 @@
  
  
  BSSL_NAMESPACE_BEGIN
--#define NUM_NID 979
-+#define NUM_NID 983
+-#define NUM_NID 981
++#define NUM_NID 985
  
  static const uint8_t kObjectData[] = {
      /* NID_rsadsi */
@@ -2529,10 +2529,10 @@ index 0e7d4c2d..cff69a88 100644
 -    0x07,
 -    0x01,
 -    0x26,
- };
- 
- static const ASN1_OBJECT kObjects[NUM_NID] = {
-@@ -8857,21 +8857,28 @@ static const ASN1_OBJECT kObjects[NUM_NID] = {
+     /* NID_alg_unsigned */
+     0x2b,
+     0x06,
+@@ -8875,21 +8875,28 @@ static const ASN1_OBJECT kObjects[NUM_NID] = {
      {"id-ml-dsa-87", "ML-DSA-87", NID_ML_DSA_87, 9, &kObjectData[6223], 0},
      {"id-alg-ml-kem-768", "ML-KEM-768", NID_ML_KEM_768, 9, &kObjectData[6232],
       0},
@@ -2568,10 +2568,10 @@ index 0e7d4c2d..cff69a88 100644
 -    {"pe-mtcCertificationAuthority-SHA256",
 -     "pe-mtcCertificationAuthority-SHA256",
 -     NID_pe_mtcCertificationAuthority_SHA256, 8, &kObjectData[6284], 0},
- };
- 
- static const uint16_t kNIDsInShortNameOrder[] = {
-@@ -9004,6 +9011,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+     {"alg-unsigned", "alg-unsigned", NID_alg_unsigned, 8, &kObjectData[6292],
+      0},
+     {"rdna-unsigned", "rdna-unsigned", NID_rdna_unsigned, 8, &kObjectData[6300],
+@@ -9026,6 +9033,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
      18 /* OU */,
      749 /* Oakley-EC2N-3 */,
      750 /* Oakley-EC2N-4 */,
@@ -2579,7 +2579,7 @@ index 0e7d4c2d..cff69a88 100644
      9 /* PBE-MD2-DES */,
      168 /* PBE-MD2-RC2-64 */,
      10 /* PBE-MD5-DES */,
-@@ -9070,7 +9078,9 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+@@ -9092,7 +9100,9 @@ static const uint16_t kNIDsInShortNameOrder[] = {
      458 /* UID */,
      972 /* X-Wing */,
      948 /* X25519 */,
@@ -2589,16 +2589,18 @@ index 0e7d4c2d..cff69a88 100644
      965 /* X25519MLKEM768 */,
      961 /* X448 */,
      11 /* X500 */,
-@@ -9087,7 +9097,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+@@ -9109,8 +9119,8 @@ static const uint16_t kNIDsInShortNameOrder[] = {
      368 /* acceptableResponses */,
      446 /* account */,
      363 /* ad_timestamping */,
 -    976 /* alg-mtcProof */,
+-    979 /* alg-unsigned */,
 +    982 /* alg-mtcProof */,
++    983 /* alg-unsigned */,
      376 /* algorithm */,
      405 /* ansi-X9-62 */,
      910 /* anyExtendedKeyUsage */,
-@@ -9346,7 +9356,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+@@ -9369,7 +9379,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
      331 /* id-cmc-transactionId */,
      787 /* id-ct-asciiTextWithCRLF */,
      408 /* id-ecPublicKey */,
@@ -2607,7 +2609,7 @@ index 0e7d4c2d..cff69a88 100644
      508 /* id-hex-multipart-message */,
      507 /* id-hex-partial-message */,
      260 /* id-it */,
-@@ -9418,8 +9428,8 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+@@ -9441,8 +9451,8 @@ static const uint16_t kNIDsInShortNameOrder[] = {
      322 /* id-regInfo-certReq */,
      321 /* id-regInfo-utf8Pairs */,
      512 /* id-set */,
@@ -2618,7 +2620,16 @@ index 0e7d4c2d..cff69a88 100644
      191 /* id-smime-aa */,
      215 /* id-smime-aa-contentHint */,
      218 /* id-smime-aa-contentIdentifier */,
-@@ -9934,6 +9944,7 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+@@ -9630,7 +9640,7 @@ static const uint16_t kNIDsInShortNameOrder[] = {
+     457 /* qualityLabelledData */,
+     450 /* rFC822localPart */,
+     977 /* rdna-trustAnchorID */,
+-    980 /* rdna-unsigned */,
++    984 /* rdna-unsigned */,
+     870 /* registeredAddress */,
+     400 /* role */,
+     877 /* roleOccupant */,
+@@ -9958,6 +9968,7 @@ static const uint16_t kNIDsInLongNameOrder[] = {
      366 /* OCSP Nonce */,
      371 /* OCSP Service Locator */,
      180 /* OCSP Signing */,
@@ -2626,7 +2637,7 @@ index 0e7d4c2d..cff69a88 100644
      161 /* PBES2 */,
      69 /* PBKDF2 */,
      162 /* PBMAC1 */,
-@@ -9947,9 +9958,9 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+@@ -9971,9 +9982,9 @@ static const uint16_t kNIDsInLongNameOrder[] = {
      2 /* RSA Data Security, Inc. PKCS */,
      188 /* S/MIME */,
      167 /* S/MIME Capabilities */,
@@ -2639,7 +2650,7 @@ index 0e7d4c2d..cff69a88 100644
      387 /* SNMPv2 */,
      512 /* Secure Electronic Transactions */,
      386 /* Security */,
-@@ -9962,7 +9973,9 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+@@ -9986,7 +9997,9 @@ static const uint16_t kNIDsInLongNameOrder[] = {
      375 /* Trust Root */,
      972 /* X-Wing */,
      948 /* X25519 */,
@@ -2649,25 +2660,47 @@ index 0e7d4c2d..cff69a88 100644
      965 /* X25519MLKEM768 */,
      961 /* X448 */,
      12 /* X509 */,
-@@ -10033,7 +10046,7 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+@@ -10057,8 +10070,8 @@ static const uint16_t kNIDsInLongNameOrder[] = {
      901 /* aes-256-gcm */,
      428 /* aes-256-ofb */,
      914 /* aes-256-xts */,
 -    976 /* alg-mtcProof */,
+-    979 /* alg-unsigned */,
 +    982 /* alg-mtcProof */,
++    983 /* alg-unsigned */,
      376 /* algorithm */,
      484 /* associatedDomain */,
      485 /* associatedName */,
-@@ -11350,7 +11363,7 @@ static const uint16_t kNIDsInOIDOrder[] = {
+@@ -10598,7 +10611,7 @@ static const uint16_t kNIDsInLongNameOrder[] = {
+     121 /* rc5-ecb */,
+     123 /* rc5-ofb */,
+     977 /* rdna-trustAnchorID */,
+-    980 /* rdna-unsigned */,
++    984 /* rdna-unsigned */,
+     870 /* registeredAddress */,
+     460 /* rfc822Mailbox */,
+     117 /* ripemd160 */,
+@@ -11376,8 +11389,8 @@ static const uint16_t kNIDsInOIDOrder[] = {
      324 /* 1.3.6.1.5.5.7.6.2 (OBJ_id_alg_noSignature) */,
      325 /* 1.3.6.1.5.5.7.6.3 (OBJ_id_alg_dh_sig_hmac_sha1) */,
      326 /* 1.3.6.1.5.5.7.6.4 (OBJ_id_alg_dh_pop) */,
+-    979 /* 1.3.6.1.5.5.7.6.36 (OBJ_alg_unsigned) */,
 -    976 /* 1.3.6.1.5.5.7.6.67 (OBJ_alg_mtcProof) */,
++    983 /* 1.3.6.1.5.5.7.6.36 (OBJ_alg_unsigned) */,
 +    982 /* 1.3.6.1.5.5.7.6.67 (OBJ_alg_mtcProof) */,
      327 /* 1.3.6.1.5.5.7.7.1 (OBJ_id_cmc_statusInfo) */,
      328 /* 1.3.6.1.5.5.7.7.2 (OBJ_id_cmc_identification) */,
      329 /* 1.3.6.1.5.5.7.7.3 (OBJ_id_cmc_identityProof) */,
-@@ -11530,9 +11543,9 @@ static const uint16_t kNIDsInOIDOrder[] = {
+@@ -11418,7 +11431,7 @@ static const uint16_t kNIDsInOIDOrder[] = {
+     664 /* 1.3.6.1.5.5.7.21.0 (OBJ_id_ppl_anyLanguage) */,
+     665 /* 1.3.6.1.5.5.7.21.1 (OBJ_id_ppl_inheritAll) */,
+     667 /* 1.3.6.1.5.5.7.21.2 (OBJ_Independent) */,
+-    980 /* 1.3.6.1.5.5.7.25.1 (OBJ_rdna_unsigned) */,
++    984 /* 1.3.6.1.5.5.7.25.1 (OBJ_rdna_unsigned) */,
+     977 /* 1.3.6.1.5.5.7.25.3 (OBJ_rdna_trustAnchorID) */,
+     178 /* 1.3.6.1.5.5.7.48.1 (OBJ_ad_OCSP) */,
+     179 /* 1.3.6.1.5.5.7.48.2 (OBJ_ad_ca_issuers) */,
+@@ -11558,9 +11571,9 @@ static const uint16_t kNIDsInOIDOrder[] = {
      967 /* 2.16.840.1.101.3.4.3.17 (OBJ_ML_DSA_44) */,
      968 /* 2.16.840.1.101.3.4.3.18 (OBJ_ML_DSA_65) */,
      969 /* 2.16.840.1.101.3.4.3.19 (OBJ_ML_DSA_87) */,
@@ -2681,10 +2714,10 @@ index 0e7d4c2d..cff69a88 100644
      966 /* 2.16.840.1.101.3.4.4.3 (OBJ_ML_KEM_1024) */,
      71 /* 2.16.840.1.113730.1.1 (OBJ_netscape_cert_type) */,
 diff --git a/crypto/obj/obj_mac.num b/crypto/obj/obj_mac.num
-index fa39c293..1e96e959 100644
+index 139feb696..f2e59c30d 100644
 --- a/crypto/obj/obj_mac.num
 +++ b/crypto/obj/obj_mac.num
-@@ -958,10 +958,13 @@ ML_DSA_44		967
+@@ -958,12 +958,15 @@ ML_DSA_44		967
  ML_DSA_65		968
  ML_DSA_87		969
  ML_KEM_768		970
@@ -2698,12 +2731,16 @@ index fa39c293..1e96e959 100644
 +X25519Kyber768Draft00Old		974
  rdna_trustAnchorID		977
  pe_mtcCertificationAuthority_SHA256		978
+-alg_unsigned		979
+-rdna_unsigned		980
 +SLH_DSA_SHA2_128s		979
 +SLH_DSA_SHAKE_256f		980
 +SLH_DSA_SHA2_128s_WITH_SHA256		981
 +alg_mtcProof		982
++alg_unsigned		983
++rdna_unsigned		984
 diff --git a/crypto/obj/objects.txt b/crypto/obj/objects.txt
-index 3fdc316e4..030ac942d 100644
+index 0e411dd85..f4d5dfc40 100644
 --- a/crypto/obj/objects.txt
 +++ b/crypto/obj/objects.txt
 @@ -1341,8 +1341,11 @@ secg-scheme 14 3 : dhSinglePass-cofactorDH-sha512kdf-scheme
@@ -2720,7 +2757,7 @@ index 3fdc316e4..030ac942d 100644
  
  # NIDs for PQ/T hybrid KEMs (no corresponding OIDs).
 diff --git a/gen/sources.bzl b/gen/sources.bzl
-index a1f3daee8..f99f107be 100644
+index bb8c7dda1..6dcbe04bd 100644
 --- a/gen/sources.bzl
 +++ b/gen/sources.bzl
 @@ -409,6 +409,8 @@ crypto_sources = [
@@ -2741,7 +2778,7 @@ index a1f3daee8..f99f107be 100644
      "include/openssl/md4.h",
      "include/openssl/md5.h",
 diff --git a/gen/sources.cmake b/gen/sources.cmake
-index 0fb495144..2332fab49 100644
+index 1dc0a2aa7..468357019 100644
 --- a/gen/sources.cmake
 +++ b/gen/sources.cmake
 @@ -427,6 +427,8 @@ set(
@@ -2762,7 +2799,7 @@ index 0fb495144..2332fab49 100644
    include/openssl/md4.h
    include/openssl/md5.h
 diff --git a/gen/sources.gni b/gen/sources.gni
-index 77d4a6d88..934acfbbb 100644
+index 2061e69e8..c357c7ec6 100644
 --- a/gen/sources.gni
 +++ b/gen/sources.gni
 @@ -409,6 +409,8 @@ crypto_sources = [
@@ -2783,7 +2820,7 @@ index 77d4a6d88..934acfbbb 100644
    "include/openssl/md4.h",
    "include/openssl/md5.h",
 diff --git a/gen/sources.json b/gen/sources.json
-index f4e621609..96ee55fec 100644
+index f4e815da4..201c99aa7 100644
 --- a/gen/sources.json
 +++ b/gen/sources.json
 @@ -393,6 +393,8 @@
@@ -2804,7 +2841,7 @@ index f4e621609..96ee55fec 100644
        "include/openssl/md4.h",
        "include/openssl/md5.h",
 diff --git a/gen/sources.mk b/gen/sources.mk
-index 5a0df5390..db64808b3 100644
+index ad7e071ac..8d75ab4e8 100644
 --- a/gen/sources.mk
 +++ b/gen/sources.mk
 @@ -401,6 +401,8 @@ boringssl_crypto_sources := \
@@ -2946,10 +2983,10 @@ index 000000000..745defefd
 +
 +#endif  // OPENSSL_HEADER_CRYPTO_KYBER_INTERNAL_H
 diff --git a/include/openssl/nid.h b/include/openssl/nid.h
-index 38e5dc86..9575b178 100644
+index aeb315bda..68483cfb4 100644
 --- a/include/openssl/nid.h
 +++ b/include/openssl/nid.h
-@@ -5508,50 +5508,59 @@ extern "C" {
+@@ -5508,57 +5508,66 @@ extern "C" {
  #define OBJ_ML_KEM_768 2L, 16L, 840L, 1L, 101L, 3L, 4L, 4L, 2L
  #define OBJ_ENC_ML_KEM_768 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x02
  
@@ -3024,14 +3061,23 @@ index 38e5dc86..9575b178 100644
 -#define OBJ_ENC_pe_mtcCertificationAuthority_SHA256 \
 -  0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x26
 -
+ #define SN_alg_unsigned "alg-unsigned"
+-#define NID_alg_unsigned 979
++#define NID_alg_unsigned 983
+ #define OBJ_alg_unsigned 1L, 3L, 6L, 1L, 5L, 5L, 7L, 6L, 36L
+ #define OBJ_ENC_alg_unsigned 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x06, 0x24
  
- #if defined(__cplusplus)
- } /* extern C */
+ #define SN_rdna_unsigned "rdna-unsigned"
+-#define NID_rdna_unsigned 980
++#define NID_rdna_unsigned 984
+ #define OBJ_rdna_unsigned 1L, 3L, 6L, 1L, 5L, 5L, 7L, 25L, 1L
+ #define OBJ_ENC_rdna_unsigned 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x19, 0x01
+ 
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 02a22c607..899aaa919 100644
+index a9d5c64ff..4c39f631f 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -2741,6 +2741,10 @@ OPENSSL_EXPORT size_t SSL_CTX_get_num_tickets(const SSL_CTX *ctx);
+@@ -2731,6 +2731,10 @@ OPENSSL_EXPORT size_t SSL_CTX_get_num_tickets(const SSL_CTX *ctx);
  #define SSL_GROUP_SECP521R1 25
  #define SSL_GROUP_X25519 29
  #define SSL_GROUP_X25519_MLKEM768 0x11ec
@@ -3043,7 +3089,7 @@ index 02a22c607..899aaa919 100644
  
  // SSL_CTX_set1_group_ids sets the preferred groups for `ctx` to `group_ids`.
 diff --git a/ssl/extensions.cc b/ssl/extensions.cc
-index d1473b7bb..53fdf8135 100644
+index 3a1228097..58037ea8e 100644
 --- a/ssl/extensions.cc
 +++ b/ssl/extensions.cc
 @@ -108,7 +108,17 @@ static bool tls1_check_duplicate_extensions(const CBS *cbs) {
@@ -3066,7 +3112,7 @@ index d1473b7bb..53fdf8135 100644
  
  static bool is_post_quantum_sigalg(uint16_t sigalg) {
 diff --git a/ssl/internal.h b/ssl/internal.h
-index 7ae186b7a..c5b656d57 100644
+index 6c94648e8..ecf5bb3fb 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
 @@ -964,7 +964,7 @@ struct NamedGroup {
@@ -3721,18 +3767,31 @@ index 84394b247..e406192e8 100644
        return MakeUnique<MLKEM1024KeyShare>();
      default:
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index 37229d0d6..76c66b2c4 100644
+index 6fa2f5c2b..75ba1561f 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
-@@ -3995,7 +3995,7 @@ namespace fips202205 {
- // Section 3.3.1
- // "The server shall be configured to only use cipher suites that are
- // composed entirely of NIST approved algorithms"
--static const uint16_t kGroups[] = {SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
-+static const uint16_t kGroups[] = {SSL_GROUP_P256_KYBER768_DRAFT00, SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
- 
- static const uint16_t kSigAlgs[] = {
-     SSL_SIGN_RSA_PKCS1_SHA256,
+@@ -4002,7 +4002,9 @@ static bool ConfigureFIPS202205(SSL_CTX *ctx) {
+                                            SSL_CIPHER_AES_256_GCM_SHA384};
+   static const uint32_t kTLS13CipherFlags[] = {
+       SSL_CIPHER_FLAG_EQUAL_PREFERENCE_WITH_NEXT, 0};
+-  static const uint16_t kGroups[] = {SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
++  // Keep Rama's historical hybrid preference on both policy entry points.
++  static const uint16_t kGroups[] = {SSL_GROUP_P256_KYBER768_DRAFT00,
++                                     SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
+   static const uint16_t kSigAlgs[] = {
+       SSL_SIGN_RSA_PKCS1_SHA256,       SSL_SIGN_RSA_PKCS1_SHA384,
+       SSL_SIGN_RSA_PKCS1_SHA512,       SSL_SIGN_ECDSA_SECP256R1_SHA256,
+@@ -4029,7 +4031,9 @@ static bool ConfigureFIPS202205(SSL *ssl) {
+                                            SSL_CIPHER_AES_256_GCM_SHA384};
+   static const uint32_t kTLS13CipherFlags[] = {
+       SSL_CIPHER_FLAG_EQUAL_PREFERENCE_WITH_NEXT, 0};
+-  static const uint16_t kGroups[] = {SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
++  // Keep Rama's historical hybrid preference on both policy entry points.
++  static const uint16_t kGroups[] = {SSL_GROUP_P256_KYBER768_DRAFT00,
++                                     SSL_GROUP_SECP256R1, SSL_GROUP_SECP384R1};
+   static const uint16_t kSigAlgs[] = {
+       SSL_SIGN_RSA_PKCS1_SHA256,       SSL_SIGN_RSA_PKCS1_SHA384,
+       SSL_SIGN_RSA_PKCS1_SHA512,       SSL_SIGN_ECDSA_SECP256R1_SHA256,
 diff --git a/ssl/ssl_test.cc b/ssl/ssl_test.cc
 index d3530fbcf..c9e778d5f 100644
 --- a/ssl/ssl_test.cc

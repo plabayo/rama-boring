@@ -18,6 +18,10 @@ use crate::ssl::MidHandshakeSslStream;
 pub struct ErrorCode(c_int);
 
 impl ErrorCode {
+    /// The peer rejected 0-RTT. Reconnect and let the application decide
+    /// whether replaying the data is appropriate.
+    pub const EARLY_DATA_REJECTED: Self = Self(ffi::SSL_ERROR_EARLY_DATA_REJECTED);
+
     /// No error.
     pub const NONE: ErrorCode = ErrorCode(ffi::SSL_ERROR_NONE);
 
