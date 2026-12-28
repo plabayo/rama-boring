@@ -144,6 +144,9 @@ jobs:
             rust: stable
             os: ubuntu-latest
             apt_packages: gcc-multilib g++-multilib
+            custom_env:
+              # Exercise bindgen's raw tokens on minimal toolchains without rustfmt.
+              RUSTFMT: missing-rustfmt
           - thing: arm-linux
             target: arm-unknown-linux-gnueabi
             rust: stable
@@ -201,6 +204,8 @@ jobs:
             rust: stable-x86_64-msvc
             os: windows-latest
             custom_env:
+              # The Windows SDK can change the numbering of anonymous enums.
+              RUSTFMT: missing-rustfmt
               CC_x86_64-pc-windows-msvc: cl
               CXX_x86_64-pc-windows-msvc: cl
             # CI's Windows doesn't have required root certs

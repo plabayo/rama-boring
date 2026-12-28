@@ -1037,13 +1037,22 @@ fn make_link_names_target_portable(source_code: &mut Vec<u8>) {
         .into_bytes();
 }
 
-/// err.h has anonymous `enum { ERR_LIB_NONE = 1 }`, which makes a dodgy `_bindgen_ty_1` name
+/// The anonymous enum in err.h has a target-dependent bindgen number.
+/// Read its type from the declaration, including when rustfmt is unavailable.
 fn ensure_err_lib_enum_is_named(source_code: &mut Vec<u8>) {
-    let src = String::from_utf8_lossy(source_code);
+    let src = std::str::from_utf8(source_code).expect("bindgen output should be valid UTF-8");
     let enum_type = src
-        .split_once("ERR_LIB_SSL:")
-        .and_then(|(_, def)| Some(def.split_once("=")?.0))
-        .unwrap_or("_bindgen_ty_1");
+        .match_indices("ERR_LIB_SSL")
+        .find_map(|(offset, name)| {
+            let mut prefix = src[..offset].split_ascii_whitespace().rev();
+            if prefix.next()? != "const" || prefix.next()? != "pub" {
+                return None;
+            }
+            let decl = src[offset + name.len()..].trim_start().strip_prefix(':')?;
+            let (ty, _) = decl.split_once('=')?;
+            Some(ty.trim())
+        })
+        .expect("bindgen did not emit a typed pub const ERR_LIB_SSL");
 
     source_code.extend_from_slice(
         format!("\n/// Newtype for [`ERR_LIB_SSL`] constants\npub use {enum_type} as ErrLib;\n")

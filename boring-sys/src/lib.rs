@@ -36,6 +36,9 @@ pub use generated::{BIO_new, OPENSSL_free, SSL_ERROR_NONE}; // if these are miss
 // NOTE: cloudflare has MLKEM768 as well, check if we need this later
 
 pub use generated::*;
+// The alias must name the actual error library enum even if bindgen renumbers it.
+const _: ErrLib = ERR_LIB_SSL;
+
 // API 45 inlines the short C names. Keep the Rust one-shot functions
 // addressable through the fork's exported wrappers.
 pub use generated::{
