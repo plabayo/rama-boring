@@ -847,25 +847,27 @@ impl BigNum {
     /// Creates a `BigNum` from a decimal string.
     #[corresponds(BN_dec2bn)]
     pub fn from_dec_str(s: &str) -> Result<BigNum, ErrorStack> {
-        unsafe {
-            ffi::init();
-            let c_str = CString::new(s.as_bytes()).map_err(ErrorStack::internal_error)?;
-            let mut bn = ptr::null_mut();
-            cvt(ffi::BN_dec2bn(&mut bn, c_str.as_ptr()))?;
-            Ok(BigNum::from_ptr(bn))
-        }
+        let c_str = CString::new(s.as_bytes()).map_err(ErrorStack::internal_error)?;
+        // Supply an owned output: BoringSSL can write it even when it returns zero.
+        let bn = BigNum::new()?;
+        let mut out = bn.as_ptr();
+        let result = unsafe { ffi::BN_dec2bn(&mut out, c_str.as_ptr()) };
+        debug_assert_eq!(out, bn.as_ptr());
+        cvt(result)?;
+        Ok(bn)
     }
 
     /// Creates a `BigNum` from a hexadecimal string.
     #[corresponds(BN_hex2bn)]
     pub fn from_hex_str(s: &str) -> Result<BigNum, ErrorStack> {
-        unsafe {
-            ffi::init();
-            let c_str = CString::new(s.as_bytes()).unwrap();
-            let mut bn = ptr::null_mut();
-            cvt(ffi::BN_hex2bn(&mut bn, c_str.as_ptr()))?;
-            Ok(BigNum::from_ptr(bn))
-        }
+        let c_str = CString::new(s.as_bytes()).map_err(ErrorStack::internal_error)?;
+        // Supply an owned output: BoringSSL can write it even when it returns zero.
+        let bn = BigNum::new()?;
+        let mut out = bn.as_ptr();
+        let result = unsafe { ffi::BN_hex2bn(&mut out, c_str.as_ptr()) };
+        debug_assert_eq!(out, bn.as_ptr());
+        cvt(result)?;
+        Ok(bn)
     }
 
     /// Creates a new `BigNum` from an unsigned, big-endian encoded number of arbitrary length.
@@ -1146,6 +1148,25 @@ impl Neg for BigNum {
 #[cfg(test)]
 mod tests {
     use crate::bn::{BigNum, BigNumContext, MsbOption};
+
+    #[test]
+    fn invalid_number_strings_return_errors() {
+        assert!(BigNum::from_dec_str("x").is_err());
+        assert!(BigNum::from_hex_str("g").is_err());
+    }
+
+    #[test]
+    fn number_strings_with_embedded_nuls_return_errors() {
+        assert!(BigNum::from_dec_str("12\0x").is_err());
+        assert!(BigNum::from_hex_str("ab\0c").is_err());
+    }
+
+    #[test]
+    fn number_strings_keep_signed_prefix_parsing() {
+        let expected = -BigNum::from_u32(255).unwrap();
+        assert_eq!(BigNum::from_dec_str("-255!").unwrap(), expected);
+        assert_eq!(BigNum::from_hex_str("-fF!").unwrap(), expected);
+    }
 
     #[test]
     fn test_to_from_slice() {
