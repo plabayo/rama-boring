@@ -2,3 +2,5 @@
 # Under a CRLF checkout a blank context line becomes a lone CR, which
 # `git apply` rejects with "corrupt patch". Keep them LF on every platform.
 *.patch text eol=lf -whitespace
+
+.github/scripts/*.sh text eol=lf

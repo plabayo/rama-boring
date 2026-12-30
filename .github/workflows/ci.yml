@@ -15,6 +15,7 @@ env:
   RUSTFLAGS: -Dwarnings
   BORING_BSSL_WARNINGS_AS_ERRORS: "1"
   RUST_BACKTRACE: 1
+  CARGO_NET_RETRY: "6"
 
 jobs:
   rustfmt:
@@ -27,7 +28,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Rustfmt
-        run: rustup default stable && rustup component add rustfmt
+        run: |
+          bash .github/scripts/rustup-retry.sh default stable
+          bash .github/scripts/rustup-retry.sh component add rustfmt
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check diagnostic harness formatting
@@ -48,7 +51,10 @@ jobs:
           persist-credentials: false
           submodules: "recursive"
       - name: Install Rust
-        run: rustup update --no-self-update stable && rustup default stable && rustup component add clippy
+        run: |
+          bash .github/scripts/rustup-retry.sh update --no-self-update stable
+          bash .github/scripts/rustup-retry.sh default stable
+          bash .github/scripts/rustup-retry.sh component add clippy
       - name: Create lockfile
         run: cargo generate-lockfile
       - name: Cache Rust dependencies
@@ -238,9 +244,11 @@ jobs:
           persist-credentials: false
           submodules: "recursive"
       - name: Install Rust (rustup)
-        run: rustup update ${{ matrix.rust }} --no-self-update && rustup default ${{ matrix.rust }}
         shell: bash
-      - run: rustup target add ${{ matrix.target }}
+        run: |
+          bash .github/scripts/rustup-retry.sh update ${{ matrix.rust }} --no-self-update
+          bash .github/scripts/rustup-retry.sh default ${{ matrix.rust }}
+          bash .github/scripts/rustup-retry.sh target add ${{ matrix.target }}
       - name: Install golang
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -248,7 +256,9 @@ jobs:
           cache: false
       - name: Install target-specific APT dependencies
         if: "matrix.apt_packages != ''"
-        run: sudo apt update && sudo apt install -y ${{ matrix.apt_packages }}
+        run: |
+          sudo apt -o Acquire::Retries=3 update
+          sudo apt -o Acquire::Retries=3 install -y ${{ matrix.apt_packages }}
         shell: bash
       - name: Install nasm
         if: startsWith(matrix.os, 'windows')
@@ -375,9 +385,9 @@ jobs:
       - name: Install Apple targets
         id: targets
         run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup target add x86_64-apple-darwin aarch64-apple-darwin \
+          bash .github/scripts/rustup-retry.sh update stable --no-self-update
+          bash .github/scripts/rustup-retry.sh default stable
+          bash .github/scripts/rustup-retry.sh target add x86_64-apple-darwin aarch64-apple-darwin \
             aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
       - name: Test x86_64 macOS and audit native symbols
         shell: bash
@@ -436,10 +446,12 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: ${{ matrix.arch }}
+      - name: Install Rust target
+        shell: bash
+        run: bash .github/scripts/rustup-retry.sh target add ${{ matrix.target }}
       - name: Configure tools
         shell: pwsh
         run: |
-          rustup target add ${{ matrix.target }}
           # Avoid Git's unrelated link.exe, including when cross-compiling.
           $linker = 'CARGO_TARGET_${{ matrix.target }}_LINKER'.Replace('-', '_').ToUpperInvariant()
           "$linker=rust-lld" >> $env:GITHUB_ENV
@@ -534,9 +546,11 @@ jobs:
           persist-credentials: false
           submodules: "recursive"
       - name: Install Rust (rustup)
-        run: rustup update ${{ matrix.rust }} --no-self-update && rustup default ${{ matrix.rust }}
         shell: bash
-      - run: rustup target add ${{ matrix.target }}
+        run: |
+          bash .github/scripts/rustup-retry.sh update ${{ matrix.rust }} --no-self-update
+          bash .github/scripts/rustup-retry.sh default ${{ matrix.rust }}
+          bash .github/scripts/rustup-retry.sh target add ${{ matrix.target }}
       - name: Configure Android toolchain env
         shell: bash
         run: |
@@ -594,8 +608,11 @@ jobs:
           persist-credentials: false
           submodules: "recursive"
       - name: Install Rust (rustup)
-        run: rustup update stable --no-self-update && rustup default stable && rustup target add ${{ matrix.target }}
         shell: bash
+        run: |
+          bash .github/scripts/rustup-retry.sh update stable --no-self-update
+          bash .github/scripts/rustup-retry.sh default stable
+          bash .github/scripts/rustup-retry.sh target add ${{ matrix.target }}
       - name: Install golang
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -607,7 +624,7 @@ jobs:
         shell: bash
         working-directory: ${{ runner.temp }}
         run: |
-          curl -fsSL -o toolchain.tar.gz \
+          curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 300 -o toolchain.tar.gz \
             https://github.com/messense/homebrew-macos-cross-toolchains/releases/download/v15.2.0/x86_64-unknown-linux-gnu-x86_64-darwin.tar.gz
           echo 'd82e9eb461939fe079b47c0a55c9c4130310507eeb55e60f076e65f3d4c6cb1e  toolchain.tar.gz' | shasum -a 256 -c -
           tar -xzf toolchain.tar.gz
